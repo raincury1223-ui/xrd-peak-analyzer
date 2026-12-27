@@ -37,7 +37,7 @@ class Result:
 
 
 def analyze(x, y, *, limits=None, smooth=0, snip=40, height=None, prominence=None,
-            distance=0.3, wavelength=1.5406, k=0.9):
+            distance=None, wavelength=1.5406, k=0.9):
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     if x.ndim != 1 or x.shape != y.shape or x.size < 3:
         raise ValueError("需要至少 3 对一维角度和强度数据")
@@ -73,7 +73,14 @@ def analyze(x, y, *, limits=None, smooth=0, snip=40, height=None, prominence=Non
     auto = max(8 * noise if len(y) >= 15 else 0, 0.01 * z.max(), floor)
     h = auto if height is None else height
     p = auto if prominence is None else prominence
-    candidates, _ = find_peaks(z, height=h, prominence=p)
+    candidates, props = find_peaks(z, height=h, prominence=p, width=(None, None))
+    if distance is None:
+        # 仅用强峰的半突出度宽度估计分辨尺度。报告的 FWHM 仍由净峰高确定。
+        strong = props["prominences"] >= .1 * z.max()
+        grid = np.arange(len(x))
+        left, right = (np.interp(props[key][strong], grid, x) for key in ("left_ips", "right_ips"))
+        width = np.median(right - left) if len(left) else .075
+        distance = float(min(.3, max(5 * np.median(np.diff(x)), 4 * width)))
     candidates = candidates[z[candidates] > floor]
     positions = x[candidates]
     chosen = []
@@ -105,6 +112,7 @@ def analyze(x, y, *, limits=None, smooth=0, snip=40, height=None, prominence=Non
         peaks.append(dict(peak_id=number, two_theta_deg=x[i], d_A=spacing(x[i], wavelength),
                           intensity=z[i], relative_pct=100 * z[i] / z[chosen[0]],
                           fwhm_deg=width, beta_rad=beta, D_nm=size, status=status))
-    effective = dict(snip=window, height=float(h), prominence=float(p), points=len(x), scan_points=len(y),
+    effective = dict(snip=window, height=float(h), prominence=float(p), distance=distance,
+                     points=len(x), scan_points=len(y),
                      range_deg=[x[0], x[-1]], noise_sigma=float(noise), auto_threshold=float(auto))
     return Result(x, raw, bg, z, peaks, effective)

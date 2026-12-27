@@ -28,7 +28,7 @@ def arguments():
     p.add_argument("--snip", type=int, default=40, help="SNIP 最大半窗点数，0 关闭")
     p.add_argument("--height", type=float, help="最小净峰高，默认自动估计")
     p.add_argument("--prominence", type=float, help="最小突出度，默认自动估计")
-    p.add_argument("--distance", type=float, default=.3, help="最小峰间距，度")
+    p.add_argument("--distance", type=float, help="最小峰间距（度），默认按强峰宽度自动估计，最大 0.3°")
     p.add_argument("--wavelength", type=float, default=1.5406, help="波长，Å")
     p.add_argument("--k", type=float, default=.9, help="Scherrer 形状因子")
     return p.parse_args()

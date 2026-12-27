@@ -1,0 +1,6 @@
+scan,wavelength_A,points,sha256,url
+3844,0.413128,132992,24fea862c2c93af5ce3de8b05675a2d55d753c9930bea7fab75cb22994a397ea,https://raw.githubusercontent.com/AdvancedPhotonSource/GSAS-II-tutorials/a9218206342c50ea89ae6442d4edc5760cad08b4/FitPeaks/data/11bmb_3844.fxye
+6231,0.413529,49497,aae652020475fefb63e78c15618488b650994c9c3c3782d9f736249f6bdf7ab8,https://raw.githubusercontent.com/AdvancedPhotonSource/GSAS-II-tutorials/a9218206342c50ea89ae6442d4edc5760cad08b4/FitPeaks/data/11bmb_6231.fxye
+8714,0.413259,49493,35ae36ee99ef46eb9ca84a7acc54d3c15de8247cf733feb0e3429f344619504c,https://raw.githubusercontent.com/AdvancedPhotonSource/GSAS-II-tutorials/a9218206342c50ea89ae6442d4edc5760cad08b4/FitPeaks/data/11bmb_8714.fxye
+8716,0.413259,49494,0971eebded2fdc6d8ae81a228325b2075ac45f6605da67468750e16ec23ecadd,https://raw.githubusercontent.com/AdvancedPhotonSource/GSAS-II-tutorials/a9218206342c50ea89ae6442d4edc5760cad08b4/FitPeaks/data/11bmb_8716.fxye
+Cu,1.5405929,8378,26767fa7c08c4f73bff1961f9aba2c46a942035ead13e24cc122f44c06eabdc4,https://raw.githubusercontent.com/AdvancedPhotonSource/GSAS-II-tutorials/a9218206342c50ea89ae6442d4edc5760cad08b4/MDtutorials/CWInstDemo/data/NIST660CBI.gsas

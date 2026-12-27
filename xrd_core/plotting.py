@@ -40,16 +40,18 @@ def plot(result, refs, meta, path):
                   fontsize=9, labelcolor=ink, borderaxespad=0)
     placed = []
     span = np.ptp(x)
+    digits = int(np.clip(np.ceil(-np.log10(np.median(np.diff(x))) - .0001), 2, 5))
+    gap = .085 + (digits - 2) * .012
     for row in sorted(result.peaks, key=lambda r: -r["intensity"]):
         a, h = row["two_theta_deg"], row["intensity"]
         upper.plot(a, h, "o", ms=4, color=orange, mec="white", mew=.6)
         # 密集谱优先标注高峰，避免数字反复叠印；所有峰均保留圆点与 CSV 记录。
-        pos = np.clip(a, x[0]+.042*span, x[-1]-.042*span)
+        pos = np.clip(a, x[0]+gap*span/2, x[-1]-gap*span/2)
         for dy in (.072, .16, .25, .34):
             y = h + dy * scale
-            if y < 1.18*scale and all(abs(pos-u) > .085*span or abs(y-v) > .08*scale
+            if y < 1.18*scale and all(abs(pos-u) > gap*span or abs(y-v) > .08*scale
                                       for u, v in placed):
-                upper.annotate(f"{a:.2f}°", (a, h), (pos, y), ha="center", va="center",
+                upper.annotate(f"{a:.{digits}f}°", (a, h), (pos, y), ha="center", va="center",
                                color=ink, fontsize=9, weight="bold",
                                arrowprops=dict(arrowstyle="-", color=orange, lw=.65, shrinkB=3))
                 placed.append((pos, y))

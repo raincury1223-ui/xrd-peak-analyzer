@@ -13,7 +13,7 @@
     "snip": 40,
     "height": null,
     "prominence": null,
-    "distance": 0.3,
+    "distance": null,
     "wavelength": 1.5406,
     "k": 0.9,
     "export_profile": false
@@ -22,6 +22,7 @@
     "snip": 40,
     "height": 15.17533825914105,
     "prominence": 15.17533825914105,
+    "distance": 0.3,
     "points": 3501,
     "scan_points": 3501,
     "range_deg": [

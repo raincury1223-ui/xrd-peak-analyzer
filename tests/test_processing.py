@@ -5,6 +5,14 @@ from xrd_core.processing import analyze
 
 
 class ProcessingTests(unittest.TestCase):
+    def test_close_lines_on_fine_scan(self):
+        x = np.linspace(7, 8, 1001)
+        y = sum(np.exp(-4*np.log(2)*((x-c)/.009)**2) for c in (7.446, 7.514))
+        r = analyze(x, y)
+        np.testing.assert_allclose([p["two_theta_deg"] for p in r.peaks], [7.446, 7.514])
+        self.assertLess(r.effective["distance"], .068)
+        self.assertEqual(len(analyze(x, y, distance=.3).peaks), 1)
+
     def test_snip_boundary_is_not_a_half_height_crossing(self):
         x = np.linspace(10, 30, 1001)
         for center in (10.1, 29.9):
@@ -44,6 +52,7 @@ class ProcessingTests(unittest.TestCase):
 
     def test_gaussian_truth(self):
         result = analyze(*synthetic())
+        self.assertEqual(result.effective["distance"], .3)
         self.assertEqual(len(result.peaks), 3)
         for row, (center, width, _) in zip(result.peaks, PEAKS):
             self.assertLess(abs(row["two_theta_deg"] - center), 0.05)
