@@ -1,0 +1,86 @@
+import unittest
+import numpy as np
+from examples.generate import PEAKS, synthetic
+from xrd_core.processing import analyze
+
+
+class ProcessingTests(unittest.TestCase):
+    def test_snip_boundary_is_not_a_half_height_crossing(self):
+        x = np.linspace(10, 30, 1001)
+        for center in (10.1, 29.9):
+            y = 100 + 1000 * np.exp(-4 * np.log(2) * ((x-center)/0.5)**2)
+            peak = analyze(x, y).peaks[0]
+            self.assertEqual(peak["status"], "edge")
+            self.assertIsNone(peak["D_nm"])
+            self.assertIsNone(peak["fwhm_deg"])
+
+    def test_narrow_crop_does_not_inflate_noise(self):
+        x, y = synthetic()
+        full = analyze(x, y)
+        narrow = analyze(x, y, limits=(43.01, 43.35))
+        self.assertEqual(narrow.effective["noise_sigma"], full.effective["noise_sigma"])
+        self.assertEqual(narrow.peaks[0]["status"], "incomplete")
+
+    def test_bad_arrays(self):
+        for x, y in [([], []), ([1, 2, 3], [1, 2]), ([1, 3, 2], [0, 3, 0]),
+                     ([1, 2, 3], [0, np.inf, 0]), ([-2, 0, 1], [0, 10, 0])]:
+            with self.subTest(x=x), self.assertRaises(ValueError):
+                analyze(x, y)
+
+    def test_spacing_includes_exact_minimum(self):
+        r = analyze([10, 10.1, 10.2, 10.4, 10.5], [0, 7, 0, 9, 0], snip=0, distance=.3)
+        self.assertEqual(len(r.peaks), 2)
+
+    def test_short_scan(self):
+        r = analyze(np.arange(10., 15.), np.array([0., 10., 100., 10., 0.]))
+        self.assertEqual(r.peaks[0]["two_theta_deg"], 12)
+        self.assertEqual(r.effective["snip"], 2)
+
+    def test_noise_only(self):
+        x = np.arange(10., 80., 0.02)
+        y = np.random.default_rng(7).normal(100, 2, len(x))
+        with self.assertRaisesRegex(ValueError, "未检出峰"):
+            analyze(x, y)
+
+    def test_gaussian_truth(self):
+        result = analyze(*synthetic())
+        self.assertEqual(len(result.peaks), 3)
+        for row, (center, width, _) in zip(result.peaks, PEAKS):
+            self.assertLess(abs(row["two_theta_deg"] - center), 0.05)
+            self.assertLess(abs(row["fwhm_deg"] / width - 1), 0.15)
+            self.assertGreater(row["D_nm"], 0)
+        self.assertEqual(max(p["relative_pct"] for p in result.peaks), 100)
+
+    def test_crop_and_smooth(self):
+        r = analyze(*synthetic(), limits=(40, 50), smooth=9)
+        self.assertEqual(len(r.peaks), 1)
+        self.assertAlmostEqual(r.peaks[0]["two_theta_deg"], 43.18, delta=0.05)
+
+    def test_incomplete_half_height(self):
+        r = analyze(*synthetic(), limits=(43.08, 50), prominence=10)
+        self.assertIsNone(r.peaks[0]["D_nm"])
+        self.assertIsNone(r.peaks[0]["fwhm_deg"])
+
+    def test_angular_spacing(self):
+        x = np.array([10, 10.1, 10.2, 10.3, 10.4, 11, 12, 13])
+        y = np.array([0, 5, 0, 9, 0, 4, 0, 0])
+        r = analyze(x, y, snip=0, distance=0.5, height=2, prominence=1)
+        self.assertEqual([p["two_theta_deg"] for p in r.peaks], [10.3, 11])
+        self.assertAlmostEqual(r.peaks[1]["fwhm_deg"], 0.8)
+
+    def test_overlap(self):
+        x = np.arange(10., 19.)
+        y = np.array([0, 1, 7, 10, 8, 9, 6, 1, 0])
+        r = analyze(x, y, snip=0, height=1, prominence=0.5)
+        self.assertEqual([p["status"] for p in r.peaks], ["overlap", "overlap"])
+        self.assertTrue(all(p["D_nm"] is None for p in r.peaks))
+
+    def test_bad_options_and_no_peaks(self):
+        x, y = synthetic()
+        for kw in [dict(smooth=6), dict(snip=-3), dict(k=0), dict(wavelength=np.nan),
+                   dict(limits=(30, 20)), dict(prominence=10000), dict(distance=-1)]:
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                analyze(x, y, **kw)
+        for curve in (np.ones_like(x), x, np.zeros_like(x)):
+            with self.assertRaisesRegex(ValueError, "峰"):
+                analyze(x, curve)

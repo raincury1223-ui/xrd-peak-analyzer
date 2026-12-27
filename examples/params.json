@@ -1,0 +1,51 @@
+{
+  "input": {
+    "file": "examples/synthetic.xy",
+    "sha256": "4357b64ddda2f686d6df17c7a44eccff20e2d3f7148b062b72a61769ce77fce5"
+  },
+  "reference": {
+    "file": "examples/reference.csv",
+    "sha256": "e9764570dca19d7c66c5ef54cdbf0f7df4f823c869bc87918d73b59237ea4877"
+  },
+  "parameters": {
+    "limits": null,
+    "smooth": 0,
+    "snip": 40,
+    "height": null,
+    "prominence": null,
+    "distance": 0.3,
+    "wavelength": 1.5406,
+    "k": 0.9,
+    "export_profile": false
+  },
+  "effective": {
+    "snip": 40,
+    "height": 15.17533825914105,
+    "prominence": 15.17533825914105,
+    "points": 3501,
+    "scan_points": 3501,
+    "range_deg": [
+      10.0,
+      80.0
+    ],
+    "noise_sigma": 1.8969172823926312,
+    "auto_threshold": 15.17533825914105
+  },
+  "reference_count": 3,
+  "method": {
+    "background": "linear SNIP, decreasing window",
+    "sg_order": null,
+    "position": "sample maximum",
+    "bragg_order": 1,
+    "beta": "FWHM(2theta) in radians",
+    "instrumental_correction": false,
+    "dpi": 300
+  },
+  "versions": {
+    "python": "3.11.5",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "matplotlib": "3.11.2"
+  },
+  "warnings": []
+}

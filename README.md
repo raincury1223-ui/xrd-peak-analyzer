@@ -1,0 +1,111 @@
+# XRD Peak Analyzer · 本地衍射谱分析
+
+[![Tests](https://github.com/raincury1223-ui/xrd-peak-analyzer/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/raincury1223-ui/xrd-peak-analyzer/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+读取仪器导出的两列 $2\theta$–强度文本，扣除背景，标注衍射峰并计算晶面间距、半高全宽和 Scherrer 相干衍射畴尺寸。所有运算在本地完成。工具只处理 XRD，不调用 AI、在线数据库或图形界面。
+
+![模拟谱中的三个衍射峰。上图为净强度与参考位置，下图为原始信号和 SNIP 背景。](examples/annotated.png)
+
+上图的橙色圆点表示保留的峰，紫色短线表示外部参考位置。下图可检查背景是否切入宽峰。两图的纵轴沿用输入强度单位，各自按数据范围定标。
+
+## 从示例开始
+
+使用 Python 3.11 和 NumPy、SciPy、Matplotlib。以下命令适用于已安装 Python 3.11 和 Git 的 Windows PowerShell。
+
+~~~powershell
+git clone https://github.com/raincury1223-ui/xrd-peak-analyzer.git
+cd xrd-peak-analyzer
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe xrd.py examples/synthetic.xy --out out/
+~~~
+
+若当前环境已有 Python 3.11 和上述依赖，在项目根目录直接执行以下命令。第二条会叠加参考峰位，同时导出逐点数据。
+
+~~~powershell
+python xrd.py examples/synthetic.xy --out out/
+python xrd.py examples/synthetic.xy --reference examples/reference.csv --export-profile --out out/with-ref/
+~~~
+
+换成实际数据时，把 `input.xy` 替换成文件路径。含空格的路径用引号包住。可选参数示例如下。
+
+~~~powershell
+python xrd.py input.xy --out out/
+python xrd.py input.xy --range 15 75 --smooth 9 --snip 40 --height 20 --prominence 15 --distance 0.3 --wavelength 1.5406 --k 0.9 --out out/trial/
+python xrd.py --help
+~~~
+
+## 输入文件
+
+- 支持 `.xy`、`.txt`、`.csv`。按列读取角度（度）和强度，分隔符可以是空格、制表符、逗号或分号。小数点建议使用 `.`。小数逗号可配合分号或制表符。支持 UTF-8、带 BOM 的 UTF-16、GB18030 等常见编码。
+- 跳过开头的文字表头、空行以及以 `#`、`!`、`%`、`//`、`;` 开始的注释。数据段出现坏行会报出行号。至少需要 3 个数值点，角度在 0° 至 180° 之间且严格单调。降序谱自动反转，重复或乱序角度会报错。
+- 对于二进制 `.raw`，请先用仪器软件导出两列文本。若文件含多次扫描或额外列，先选取单次扫描的角度列和强度列。
+- `--reference` 读取参考 CSV **第一列**的 $2\theta$，其他列仅作备注。参考位置需与实测谱对应同一波长，只有分析范围内的角度会绘制。参考线不影响寻峰，也不构成物相鉴定。[参考表格式](examples/reference.csv)
+
+## 参数和调节顺序
+
+| 选项 | 默认值 | 含义 |
+|---|---|---|
+| `--out` | `out` | 输出目录。再次使用同一目录会覆盖本次写入的同名文件 |
+| `--reference FILE` | 无 | 叠加参考角度，第一列单位为度 |
+| `--export-profile` | 关闭 | 额外导出 `profile.csv`，便于在 Excel 或 Origin 复核背景 |
+| `--range LOW HIGH` | 全谱 | 闭区间，单位为度。先在原谱平滑和估背景，再截取分析区间 |
+| `--smooth N` | 0 | 二阶 Savitzky–Golay 平滑，0 关闭，单独写 `--smooth` 用 9 点，手动窗口为至少 5 的奇数 |
+| `--snip N` | 40 | SNIP 最大半窗，单位为采样点，0 关闭。短扫描自动缩至可用范围 |
+| `--height H` | 自动 | 最低净峰高，单位同原始强度 |
+| `--prominence P` | 自动 | 峰相对周边谷底的最低突出度，单位同原始强度 |
+| `--distance D` | 0.3 | 最小峰间距，单位为度。冲突时优先保留较高的峰 |
+| `--wavelength L` | 1.5406 | 波长，Å，默认 Cu Kα₁ |
+| `--k K` | 0.9 | Scherrer 形状因子 |
+
+1. **先看下图背景。** SNIP 在线性强度上从最大半窗递减至 1，每一轮在当前位置强度与两侧等距强度的均值之间取较小值。若背景随宽峰明显抬升，尝试增大 `--snip`。已扣背景的数据可用 `--snip 0`。
+2. **再看弱峰与噪声。** 高度和突出度未指定时，取分析区间净强度最大值的 1% 与估计噪声的 8 倍中较大者，并加浮点误差下限。噪声用整条原始扫描强度一阶差分的 MAD 除以 $0.67449\sqrt{2}$ 估计，避免窄范围内的峰形主导噪声估计。原始扫描少于 15 点时只用相对阈值与浮点下限。漏检时可分别调低高度和突出度。该规则是经验起点，不能保证排除所有噪声峰。
+3. **最后复核峰宽。** 平滑可能改变峰宽。建议先关闭平滑，比较不同窗口下的结果。平滑和 SNIP 按点数计算，步长明显不均时需额外检查。最小间距和半高交点始终按实际角度计算。
+
+## 读结果
+
+- [peaks.csv](examples/peaks.csv) 为带 UTF-8 BOM 的峰表，按角度递增排序，可用 Excel 打开。`intensity` 是处理后峰高，`relative_pct` 以本次保留的最高峰为 100%，不计算积分面积。
+- [annotated.png](examples/annotated.png) 为 300 dpi、3000 × 1950 像素。峰多时优先标注高峰角度，全部峰均有圆点和 CSV 记录。
+- [params.json](examples/params.json) 保存输入及参考文件的路径和 SHA-256、指定参数、实际窗口和阈值、软件版本、算法约定及警告。`null` 表示未手动提供，自动值见 `effective`。
+- 可选的 `profile.csv` 按角度升序输出分析区间内的 2θ、原始强度、背景及净强度。开启平滑后，净强度等于平滑强度减去背景。关闭 SNIP 时背景列为零。
+
+`two_theta_deg` 是实测采样点的局部最大值位置。`fwhm_deg` 取净峰高一半处左右交点的角度差，交点由相邻样本线性插值。该定义与按峰突出度一半计算的宽度不同。`status` 为 `ok` 时输出峰宽和尺寸。若缺少半高交点（`incomplete`），或半高区间内有多个通过高度和突出度筛选的候选峰（`overlap`），峰宽、β 和 D 留空。没有分辨出独立峰顶的肩峰仍可能影响读数。
+
+**扫描边界需特别复核。** SNIP 会使原谱两个端点的净强度归零。若峰顶距原始扫描端点不足一个初测 FWHM，程序保守地标为 `edge`，同样留空峰宽、β 和 D。此时连峰位也可能偏移，建议扩大实际扫描范围。此规则用于提示风险，不能识别所有截断峰。
+
+令 $\theta$ 为实测峰位的一半。按一级 Bragg 衍射和 Scherrer 公式计算
+
+$$
+d=\frac{\lambda}{2\sin\theta},\qquad
+\beta=\mathrm{FWHM}_{2\theta}\frac{\pi}{180},\qquad
+D_{\mathrm{nm}}=\frac{K\lambda_{\mathrm{\mathring A}}}{10\beta\cos\theta}.
+$$
+
+`d_A` 的单位为 Å，`beta_rad` 已从度转换为弧度。**`D_nm` 未做仪器展宽校正，也未分离微应变展宽。** 它是表观相干衍射畴尺寸，不能直接当作显微组织的晶粒尺寸。此工具不做重叠峰拟合或 Rietveld 精修。
+
+## 合成谱验收
+
+[测试谱](examples/synthetic.xy) 的步长为 0.02°，包含三个高斯峰、弯曲背景及种子为 42 的高斯噪声。参考峰只用于画图。以下结果来自默认参数，尚未用实际仪器数据验证。
+
+| 真值 2θ | 检出 2θ | 峰位绝对误差 | 真值 FWHM | 实测 FWHM | 宽度相对误差 |
+|---:|---:|---:|---:|---:|---:|
+| 24.37° | 24.36° | 0.01° | 0.320° | 0.32233° | 0.73% |
+| 43.18° | 43.20° | 0.02° | 0.500° | 0.50106° | 0.21% |
+| 65.23° | 65.26° | 0.03° | 0.700° | 0.70327° | 0.47% |
+
+公式核对采用 $2\theta=60^\circ$、FWHM 为 0.2°、波长 1.5406 Å、$K=0.9$，得到 $d=1.5406$ Å、$\beta=\pi/900$ rad、$D\approx45.866374$ nm。
+
+~~~powershell
+python examples/generate.py
+python xrd.py examples/synthetic.xy --reference examples/reference.csv --out examples/
+python -m unittest -v
+~~~
+
+前两条重建示例，最后一条独立运行测试。空文件、坏行、无峰或参数错误会返回非零退出码，终端给出错误原因。若输出目录保留了之前成功运行的文件，以本次命令退出状态为准。
+
+每次推送及拉取请求都会触发 [GitHub Actions](.github/workflows/tests.yml)，在 Windows 和 Ubuntu 的 Python 3.11 环境运行完整测试，并用默认命令处理示例谱。
+
+## 许可证
+
+本项目采用 [MIT 许可证](LICENSE)。Copyright (c) 2026 raincury1223-ui.
