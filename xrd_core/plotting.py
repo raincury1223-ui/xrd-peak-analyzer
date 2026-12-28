@@ -27,8 +27,7 @@ def plot(result, refs, meta, path):
     lower.set_xlabel(r"$2\theta$ (degrees)", labelpad=8, color=ink)
     upper.axhline(0, color=gray, lw=.6)
     upper.plot(x, z, color=teal, lw=.95, label="Processed scan")
-    scale = z.max()
-    bottom = min(0, z.min())
+    scale, bottom = z.max(), min(0, z.min())
     if len(refs):
         upper.vlines(refs, bottom-.12*scale, bottom-.04*scale, color="#7258A8",
                      lw=1.4, label="Reference positions")
@@ -37,8 +36,7 @@ def plot(result, refs, meta, path):
     for ax in (upper, lower):
         ax.legend(loc="lower right", bbox_to_anchor=(1, 1), ncol=2, frameon=False,
                   fontsize=9, labelcolor=ink, borderaxespad=0)
-    placed = []
-    span = np.ptp(x)
+    placed, span = [], np.ptp(x)
     digits = int(np.clip(np.ceil(-np.log10(np.median(np.diff(x))) - .0001), 2, 5))
     gap = .085 + (digits - 2) * .012
     for row in sorted(result.peaks, key=lambda r: -r["intensity"]):

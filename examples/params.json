@@ -82,6 +82,8 @@
         "delta_deg": 0.03,
         "status": "match"
       }
-    ]
+    ],
+    "near_miss": 0,
+    "offset_warning": false
   }
 }

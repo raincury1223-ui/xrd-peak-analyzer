@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from collections import namedtuple
 import numpy as np
 from scipy.signal import find_peaks, savgol_filter
 from .physics import spacing, scherrer
@@ -7,7 +7,7 @@ def compare_reference(angles, refs):
     """只比较双向唯一的邻峰，保留未匹配和可能混入伴峰的参考线。"""
     radius, tolerance = .1, .05
     angles, refs = np.sort(angles), np.unique(refs)
-    def nearby(values, center):
+    def nearby(values, center, radius=radius):
         lo, hi = values.searchsorted([center-radius-1e-12, center+radius+1e-12])
         return values[lo:hi]
     rows, errors = [], []
@@ -20,9 +20,12 @@ def compare_reference(angles, refs):
             errors.append(delta)
             status = "match" if abs(delta) < tolerance else "outside"
         rows.append(dict(reference_deg=float(ref), candidates_deg=candidates.tolist(), delta_deg=delta, status=status))
+    same = len(errors) >= 2 and (max(errors)<0 or min(errors)>0)
+    mean = float(np.mean(errors)) if errors else None
+    near = sum(r["status"]=="missing" and bool(len(nearby(angles,r["reference_deg"],.3))) for r in rows)
     return dict(radius_deg=radius, tolerance_deg=tolerance, correction_applied=False, paired=len(errors),
-                matched=sum(abs(d) < tolerance for d in errors), mean_delta_deg=np.mean(errors) if errors else None,
-                same_side=len(errors) >= 2 and (max(errors) < 0 or min(errors) > 0), rows=rows)
+                matched=sum(abs(d) < tolerance for d in errors), mean_delta_deg=mean,
+                same_side=same, rows=rows, near_miss=near, offset_warning=len(errors)>=5 and same and abs(mean)>=tolerance)
 
 def baseline(y, window):
     """线性强度域 SNIP，按递减半窗迭代削峰。"""
@@ -38,40 +41,26 @@ def crossings(x, y, i):
         j = i
         while 0 <= j < len(x) and y[j] > half:
             j += step
-        if not 0 <= j < len(x):
-            return np.nan
+        if not 0 <= j < len(x): return np.nan
         k = j - step
         return x[j] + (half - y[j]) * (x[k] - x[j]) / (y[k] - y[j])
     return side(-1), side(1)
 
-@dataclass
-class Result:
-    x: np.ndarray
-    raw: np.ndarray
-    background: np.ndarray
-    corrected: np.ndarray
-    peaks: list
-    effective: dict
+Result = namedtuple("Result", "x raw background corrected peaks effective")
 
 def analyze(x, y, *, limits=None, smooth=0, snip=40, height=None, prominence=None,
             distance=None, wavelength=1.5406, k=0.9):
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
-    if x.ndim != 1 or x.shape != y.shape or x.size < 3:
-        raise ValueError("需要至少 3 对一维角度和强度数据")
-    if not np.isfinite(x).all() or not np.isfinite(y).all():
-        raise ValueError("角度与强度须为有限数")
-    if x[0] < 0 or x[-1] > 180 or np.any(np.diff(x) <= 0):
-        raise ValueError("2θ 应在 0° 至 180° 内严格递增")
+    if x.ndim != 1 or x.shape != y.shape or x.size < 3: raise ValueError("需要至少 3 对一维角度和强度数据")
+    if not np.isfinite(x).all() or not np.isfinite(y).all(): raise ValueError("角度与强度须为有限数")
+    if x[0] < 0 or x[-1] > 180 or np.any(np.diff(x) <= 0): raise ValueError("2θ 应在 0° 至 180° 内严格递增")
     start, end = x[0], x[-1]
     if not all(np.isfinite(v) and v >= 0 for v in
                (height, prominence, distance, wavelength, k) if v is not None):
         raise ValueError("各参数必须是非负有限数")
-    if wavelength == 0 or k == 0 or snip < 0:
-        raise ValueError("波长和 K 必须为正，SNIP 半窗须非负")
-    if smooth and (smooth < 5 or smooth % 2 == 0 or smooth > len(x)):
-        raise ValueError("平滑窗口须为 0 或不超过数据长度且至少为 5 的奇数")
-    if limits and (not np.isfinite(limits).all() or limits[0] >= limits[1]):
-        raise ValueError("裁剪范围应为两个递增的有限角度")
+    if wavelength == 0 or k == 0 or snip < 0: raise ValueError("波长和 K 必须为正，SNIP 半窗须非负")
+    if smooth and (smooth < 5 or smooth % 2 == 0 or smooth > len(x)): raise ValueError("平滑窗口须为 0 或不超过数据长度且至少为 5 的奇数")
+    if limits and (not np.isfinite(limits).all() or limits[0] >= limits[1]): raise ValueError("裁剪范围应为两个递增的有限角度")
     # 先在原谱处理，防止裁剪端点被 SNIP 当作背景锚点。
     signal = savgol_filter(y, smooth, 2) if smooth else y
     window = min(snip, (len(x) - 1) // 2)
@@ -79,16 +68,14 @@ def analyze(x, y, *, limits=None, smooth=0, snip=40, height=None, prominence=Non
     lo, hi = limits or (x[0], x[-1])
     keep = (x >= lo) & (x <= hi)
     x, raw, bg, z = x[keep], y[keep], bg[keep], (signal - bg)[keep]
-    if len(x) < 3:
-        raise ValueError("裁剪范围内不足 3 个数据点")
+    if len(x) < 3: raise ValueError("裁剪范围内不足 3 个数据点")
     # 用整条扫描的一阶差分 MAD 估计噪声，避免窄裁剪内的峰侧斜率主导阈值。
     diff = np.diff(y)
     noise = np.median(np.abs(diff - np.median(diff))) / (0.67449 * np.sqrt(2))
     floor = np.max(np.abs(raw)) * 1e-12
     # SNIP 削低噪声谷底，会放大净峰高。极短扫描的差分常被峰本身主导。
     auto = max(8 * noise if len(y) >= 15 else 0, 0.01 * z.max(), floor)
-    h = auto if height is None else height
-    p = auto if prominence is None else prominence
+    h, p = (auto if v is None else v for v in (height, prominence))
     candidates, props = find_peaks(z, height=h, prominence=p, width=(None, None))
     if distance is None:
         # 仅用强峰的半突出度宽度估计分辨尺度。报告的 FWHM 仍由净峰高确定。
@@ -99,17 +86,14 @@ def analyze(x, y, *, limits=None, smooth=0, snip=40, height=None, prominence=Non
         distance = float(min(.3, max(5 * np.median(np.diff(x)), 4 * width)))
     candidates = candidates[z[candidates] > floor]
     positions = x[candidates]
-    chosen = []
-    blocked = np.zeros(len(x), dtype=bool)
+    chosen, blocked = [], np.zeros(len(x), dtype=bool)
     for i in candidates[np.argsort(-z[candidates], kind="stable")]:
         if not blocked[i]:
             chosen.append(i)
             if distance:
                 a = x.searchsorted(x[i] - distance + 1e-12, "right")
-                b = x.searchsorted(x[i] + distance - 1e-12)
-                blocked[a:b] = True
-    if not chosen:
-        raise ValueError("未检出峰，请检查裁剪范围、SNIP 窗口或降低高度和 prominence 阈值")
+                blocked[a:x.searchsorted(x[i] + distance - 1e-12)] = True
+    if not chosen: raise ValueError("未检出峰，请检查裁剪范围、SNIP 窗口或降低高度和 prominence 阈值")
     peaks = []
     for number, i in enumerate(sorted(chosen), 1):
         left, right = crossings(x, z, i)

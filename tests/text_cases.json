@@ -1,0 +1,62 @@
+{
+  "dialects": [
+    [
+      "space.xy",
+      "Angle Count\n10,0 5\n11,0 6\n12,0 7",
+      "utf-8"
+    ],
+    [
+      "scan.txt",
+      "2 Theta [deg] Intensity\n10,0 5,0\n11,0 6,0\n12,0 7,0",
+      "utf-8"
+    ],
+    [
+      "tab.txt",
+      "2 theta\tcounts\n10\t\t5\n11\t\t6\n12\t\t7",
+      "utf-8"
+    ],
+    [
+      "a.xy",
+      "# scan\n2Theta Counts\n10 5\n11 6\n12 7",
+      "utf-8-sig"
+    ],
+    [
+      "b.txt",
+      "衍射角\t强度\n12\t7\n11\t6\n10\t5",
+      "gb18030"
+    ],
+    [
+      "c.csv",
+      "Angle;Counts\n10,0;5\n11,0;6\n12,0;7",
+      "utf-16"
+    ],
+    [
+      "d.csv",
+      "2Theta,Intensity\n\"10\",5\n11,6\n12,7",
+      "utf-8"
+    ]
+  ],
+  "bad_data": [
+    "",
+    "nonsense",
+    "10 1 2\n11 3 4",
+    "10 1\n11 ?\n12 3",
+    "10 5\n10 6\n11 4",
+    "10 3\n12 nan\n13 3",
+    "11 4\n13 5\n12 6"
+  ],
+  "cli_errors": [
+    [
+      "",
+      "空文件"
+    ],
+    [
+      "10 4\n11 4\n12 4",
+      "未检出峰"
+    ],
+    [
+      "10 1\n11 bad\n12 3",
+      "第 2 行"
+    ]
+  ]
+}

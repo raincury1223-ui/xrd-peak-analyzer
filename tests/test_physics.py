@@ -1,5 +1,4 @@
-import unittest
-import math
+import math, unittest
 from xrd_core.physics import spacing, scherrer
 
 class PhysicsTests(unittest.TestCase):
