@@ -1,6 +1,7 @@
 import hashlib, json, subprocess, sys, tempfile, unittest
 from pathlib import Path
 import numpy as np
+import reproduce
 from xrd_core.io import read_scan, read_reference
 from xrd_core.processing import compare_reference
 
@@ -11,12 +12,12 @@ CASES = json.loads(Path(__file__).with_name("text_cases.json").read_text("utf8")
 class IOTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
-    def cli(self, *args):
+    def cli(self, *args, error=None):
         cmd = [sys.executable, "-X", "utf8", ROOT/"xrd.py", *args, "--out", self.folder/"out"]
-        return subprocess.run(cmd, capture_output=True, encoding="utf8")
-    def success(self, *args):
-        run = self.cli(*args)
-        self.assertEqual(run.returncode, 0, run.stderr)
+        run = subprocess.run(cmd, capture_output=True, encoding="utf8")
+        self.assertEqual(run.returncode == 0, error is None, run.stderr)
+        self.assertNotIn("Traceback", run.stderr)
+        if error: return self.assertIn(error, run.stderr)
         return json.loads((self.folder/"out/params.json").read_text("utf8"))
     def test_dialects(self):
         for name, text, encoding in CASES["dialects"]:
@@ -30,21 +31,16 @@ class IOTests(unittest.TestCase):
             self.assertRaises(ValueError, read_scan, path)
         self.assertRaisesRegex(ValueError, "raw", read_scan, self.folder/"a.raw")
     def test_cli_errors(self):
+        path = self.folder/"scan.txt"
         for text, reason in CASES["cli_errors"]:
-            path = self.folder/"scan.txt"
             path.write_text(text)
-            run = self.cli(path)
-            self.assertNotEqual(run.returncode, 0)
-            self.assertNotIn("Traceback", run.stderr)
-            self.assertIn(reason, run.stderr)
+            self.cli(path, error=reason)
             self.assertFalse((self.folder/"out").exists())
     def test_profile_cannot_overwrite_reference(self):
         ref = self.folder/"out/profile.csv"
         ref.parent.mkdir()
         ref.write_bytes(b"24.37\n")
-        run = self.cli(EX/"synthetic.xy", "--reference", ref, "--export-profile")
-        self.assertNotEqual(run.returncode, 0)
-        self.assertIn("覆盖输入", run.stderr)
+        self.cli(EX/"synthetic.xy", "--reference", ref, "--export-profile", error="覆盖输入")
         self.assertEqual(ref.read_bytes(), b"24.37\n")
         self.assertFalse((ref.parent/"annotated.png").exists())
     def test_ambiguous_doublet_and_shared_peak(self):
@@ -52,23 +48,21 @@ class IOTests(unittest.TestCase):
         self.assertEqual([p["status"] for p in r["rows"]], ["ambiguous"]*3 + ["outside"]*2 + ["missing"])
         self.assertEqual((r["matched"],r["near_miss"],r["rows"][0]["delta_deg"]), (0,1,None))
     def test_cu_without_correction(self):
-        table = np.genfromtxt(ROOT/"validation/matches.csv", delimiter=",", dtype=str, skip_header=1)
-        cu = table[table[:,0]=="Cu"]
-        r = compare_reference(cu[:,7].astype(float),cu[:,3].astype(float))
+        cu = [r for r in reproduce.rows(ROOT/"validation/matches.csv") if r["scan"]=="Cu"]
+        r = compare_reference([float(t["new_nearest_deg"]) for t in cu], [float(t["ref_2theta_deg"]) for t in cu])
         self.assertEqual((r["matched"],r["paired"],r["same_side"],r["offset_warning"]), (5,20,True,True))
         self.assertAlmostEqual(r["mean_delta_deg"], -.05784, places=5)
     def test_large_offset_near_missing_warning(self):
         ref = self.folder/"ref.csv"
         np.savetxt(ref,[24.5,43.32,65.22])
-        meta = self.success(EX/"synthetic.xy","--reference",ref)
-        self.assertIn("2 条参考线",str(meta["warnings"]))
-        self.assertIn("±0.3°",str(meta["warnings"]))
+        meta = self.cli(EX/"synthetic.xy","--reference",ref)
+        self.assertRegex(str(meta["warnings"]),r"2 条参考线.*±0\.3°")
         self.assertEqual(meta["reference_check"]["paired"],1)
         obs = np.loadtxt(self.folder/"out/peaks.csv", delimiter=",",usecols=1,skiprows=1)
         np.testing.assert_allclose(obs,[24.36,43.2,65.26])
     def test_cli(self):
         self.assertEqual(len(read_reference(EX/"reference.csv")),3)
-        meta = self.success(EX/"synthetic.xy","--reference",EX/"reference.csv","--export-profile")
+        meta = self.cli(EX/"synthetic.xy","--reference",EX/"reference.csv","--export-profile")
         check, params = meta["reference_check"],meta["parameters"]
         self.assertEqual((params["wavelength"],params["export_profile"],meta["effective"]["snip"]),(1.5406,True,40))
         self.assertEqual((check["matched"],check["correction_applied"],check["near_miss"]),(3,False,0))
@@ -77,10 +71,18 @@ class IOTests(unittest.TestCase):
         np.testing.assert_allclose(profile[1]-profile[2],profile[3],atol=1e-9)
         png = (self.folder/"out/annotated.png").read_bytes()
         self.assertTrue(png.startswith(b"\x89PNG"))
-        i = png.index(b"pHYs")+4
-        self.assertAlmostEqual(int.from_bytes(png[i:i+4],"big")*.0254,300,places=1)
+        self.assertAlmostEqual(int.from_bytes(png.split(b"pHYs",1)[1][:4],"big")*.0254,300,places=1)
     def test_example_files_match_metadata(self):
         meta = json.loads((EX/"params.json").read_text("utf8"))
         for entry in (meta["input"],meta["reference"]):
             self.assertNotIn("\\",entry["file"])
             self.assertEqual(hashlib.sha256((ROOT/entry["file"]).read_bytes()).hexdigest(),entry["sha256"])
+    def test_copper_headers(self):
+        for name, angle in [("summary.csv","mean_delta_deg"), ("peaks.csv","cli_deg")]:
+            path = self.folder/name
+            header,*body = reproduce.baseline(ROOT/"validation/copper"/name)
+            for bad in (header.replace(angle,angle.replace("_deg","_radians")),header.replace("scan,lab","lab,scan"),
+                        header.partition(",")[2],header+",extra",header.replace("lab,","scan,",1),""):
+                with self.subTest(table=name, header=bad):
+                    path.write_text("\n".join([bad,*body]) if bad else "",encoding="utf8")
+                    self.assertRaisesRegex(ValueError, f"Invalid header in {name}", reproduce.baseline, path)

@@ -34,9 +34,7 @@ class ProcessingTests(unittest.TestCase):
         self.assertEqual((r.peaks[0]["two_theta_deg"],r.effective["snip"]), (12,2))
     def test_noise_only(self):
         x = np.arange(10., 80., 0.02)
-        y = np.random.default_rng(7).normal(100, 2, len(x))
-        with self.assertRaisesRegex(ValueError, "未检出峰"):
-            analyze(x, y)
+        self.assertRaisesRegex(ValueError, "未检出峰", analyze, x, np.random.default_rng(7).normal(100, 2, len(x)))
     def test_gaussian_truth(self):
         result = analyze(*synthetic())
         self.assertEqual((result.effective["distance"],len(result.peaks)), (.3,3))
@@ -58,8 +56,7 @@ class ProcessingTests(unittest.TestCase):
         self.assertEqual([p["two_theta_deg"] for p in r.peaks], [10.3, 11])
         self.assertAlmostEqual(r.peaks[1]["fwhm_deg"], 0.8)
     def test_overlap(self):
-        y = np.array([0, 1, 7, 10, 8, 9, 6, 1, 0])
-        r = analyze(np.arange(10.,19.), y, snip=0, height=1, prominence=0.5)
+        r = analyze(np.arange(10.,19.), [0,1,7,10,8,9,6,1,0], snip=0, height=1, prominence=0.5)
         self.assertEqual([p["status"] for p in r.peaks], ["overlap", "overlap"])
         self.assertTrue(all(p["D_nm"] is None for p in r.peaks))
     def test_bad_options_and_no_peaks(self):
@@ -68,5 +65,4 @@ class ProcessingTests(unittest.TestCase):
                    dict(limits=(30, 20)), dict(prominence=10000), dict(distance=-1)]:
             self.assertRaises(ValueError, analyze, x, y, **kw)
         for curve in (np.ones_like(x), x, np.zeros_like(x)):
-            with self.assertRaisesRegex(ValueError, "峰"):
-                analyze(x, curve)
+            self.assertRaisesRegex(ValueError, "峰", analyze, x, curve)

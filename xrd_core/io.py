@@ -28,15 +28,12 @@ def read_rows(path, reference=False):
     rows = []
     for line_no, line in enumerate(decode(path).splitlines(), 1):
         line = line.split("#", 1)[0].strip()
-        if not line or line.startswith(("!", "//", "%", ";")):
-            continue
-        if not rows and re.match(r"2\s*(theta|θ|th\b)", line, re.I):
-            continue
+        if not line or line.startswith(("!", "//", "%", ";")): continue
+        if not rows and re.match(r"2\s*(theta|θ|th\b)", line, re.I): continue
         parts = fields(line)
         try: angle = float(parts[0])
         except ValueError:
-            if not rows:
-                continue
+            if not rows: continue
             raise ValueError(f"{path.name} 第 {line_no} 行的 2θ 无效") from None
         try:
             value = 0 if reference else float(parts[1]) if len(parts)==2 else np.nan

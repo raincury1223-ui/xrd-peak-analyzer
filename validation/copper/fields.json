@@ -1,0 +1,16 @@
+{
+  "summary.csv": [
+    "scan", "lab", "instrument", "sample", "mount", "optics",
+    "points", "step_median_deg", "auto_distance_deg", "detected_peaks",
+    "ref_count", "raw_eq_cli", "within_005_all", "cli_paired",
+    "cli_matched_005", "cli_ambiguous", "cli_missing", "near_miss_030",
+    "same_side_warn", "any_offset_warn", "mean_delta_deg", "min_delta_deg",
+    "max_delta_deg", "fit_c_deg", "fit_B_cos_deg", "loocv_const_deg",
+    "loocv_cos_deg", "loocv_c_cos_deg", "loocv_c_tan_deg", "cif_vert_disp_mm"
+  ],
+  "peaks.csv": [
+    "scan", "lab", "sample", "hkl", "ref_2theta_deg", "raw_max_deg",
+    "cli_deg", "delta_deg", "fwhm_deg", "status", "within_005",
+    "cli_compare_status", "snip_max_diff_deg", "nist_calc_max_deg"
+  ]
+}
