@@ -74,6 +74,26 @@ class IOTests(unittest.TestCase):
         self.assertAlmostEqual(report["mean_delta_deg"], -.05784, places=5)
         self.assertTrue(report["same_side"])
 
+    def test_large_offset_near_missing_warning(self):
+        x = np.arange(20.0, 145.0, 0.02)
+        refs = np.array([25.0, 45.0, 65.0, 85.0, 105.0, 125.0, 140.0])
+        shifts = np.array([-0.14, -0.12, -0.08, -0.04, -0.02, 0.02, 0.02])
+        y = 10 + sum(500 * np.exp(-4 * np.log(2) * ((x - (r + s)) / 0.12) ** 2) for r, s in zip(refs, shifts))
+        scan, ref = self.folder / "shift.xy", self.folder / "ref.csv"
+        np.savetxt(scan, np.c_[x, y], fmt="%.4f")
+        np.savetxt(ref, refs, fmt="%.4f", header="two_theta_deg", comments="")
+        run = self.cli(scan, "--reference", ref, "--out", self.folder / "out")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("可能存在较大角度偏移", run.stderr)
+        meta = json.loads((self.folder / "out/params.json").read_text(encoding="utf-8"))
+        self.assertEqual(meta["reference_check"]["paired"], 5)
+        self.assertEqual(sum(r["status"] == "missing" for r in meta["reference_check"]["rows"]), 2)
+        self.assertFalse(meta["reference_check"]["same_side"])
+        self.assertTrue(any("2 条参考线" in w and "±0.3°" in w for w in meta["warnings"]))
+        with (self.folder / "out/peaks.csv").open(encoding="utf-8-sig") as f:
+            obs = np.array([float(r["two_theta_deg"]) for r in csv.DictReader(f)])
+        np.testing.assert_allclose(obs, refs + shifts, atol=1e-9)
+
     def test_cli(self):
         ref = ROOT / "examples/reference.csv"
         self.assertEqual(len(read_reference(ref)), 3)

@@ -60,8 +60,14 @@ def run(args):
         check = metadata["reference_check"] = compare_reference([p["two_theta_deg"] for p in result.peaks], refs)
         if not len(refs):
             warnings.append("参考峰均在扫描范围以外")
-        elif check["paired"] >= 5 and check["same_side"] and abs(check["mean_delta_deg"]) >= check["tolerance_deg"]:
-            warnings.append(f"唯一配对的峰均向同一侧偏移，平均偏差 {check['mean_delta_deg']:+.5f}°，请核对波长、样品和仪器")
+        else:
+            if check["paired"] >= 5 and check["same_side"] and abs(check["mean_delta_deg"]) >= check["tolerance_deg"]:
+                warnings.append(f"唯一配对的峰均向同一侧偏移，平均偏差 {check['mean_delta_deg']:+.5f}°，请核对波长、样品和仪器")
+            angles = np.array([p["two_theta_deg"] for p in result.peaks])
+            near_miss = sum(row["status"] == "missing" and float(np.min(np.abs(angles - row["reference_deg"]))) <= 0.3
+                            for row in check["rows"])
+            if near_miss:
+                warnings.append(f"{near_miss} 条参考线在 ±{check['radius_deg']:g}° 内未配对，但 ±0.3° 内存在检出峰，可能存在较大角度偏移")
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
     targets = ["peaks.csv", "annotated.png", "params.json"] + (["profile.csv"] if args.export_profile else [])

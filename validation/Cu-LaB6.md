@@ -4,7 +4,7 @@
 
 ![左图展示原始峰顶和独立双线拟合的有符号偏差。右图展示 37.44° 附近更接近参考线的弱伴峰。](cu_offsets.png)
 
-[20 行逐峰数据及拟合结果](cu_diagnostics.csv) · [原始数据链接和 SHA-256](sources.csv) · [此前的五组实验](README.md)
+[20 行逐峰数据及拟合结果](cu_diagnostics.csv) · [原始数据链接和 SHA-256](sources.csv) · [此前的五组实验](README.md) · [多实验室铜靶交叉验证（47 份扫描）](copper/README.md)
 
 ## 检查输入与参考基准
 
