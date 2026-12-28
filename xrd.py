@@ -5,7 +5,6 @@ import numpy as np
 from xrd_core.io import read_reference, read_scan
 from xrd_core.plotting import plot
 from xrd_core.processing import analyze, compare_reference
-
 def arguments():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     p.add_argument("input", type=Path, help="两列 .xy / .txt / .csv")
@@ -21,10 +20,7 @@ def arguments():
     p.add_argument("--wavelength", type=float, default=1.5406, help="波长，Å")
     p.add_argument("--k", type=float, default=.9, help="Scherrer 形状因子")
     return p.parse_args()
-
-def source(path):
-    return dict(file=path.as_posix(), sha256=hashlib.sha256(path.read_bytes()).hexdigest())
-
+def source(path): return dict(file=path.as_posix(), sha256=hashlib.sha256(path.read_bytes()).hexdigest())
 def run(args):
     params = {k:v for k,v in vars(args).items() if k not in ("input","out","reference","export_profile")}
     result = analyze(*read_scan(args.input), **params)
@@ -37,15 +33,14 @@ def run(args):
     dx = np.diff(result.x)
     if not np.allclose(dx, np.median(dx), rtol=0.01): warnings.append("步长不均匀，SNIP 和平滑按点数处理，建议复核背景和峰宽")
     metadata = dict(input=source(args.input), reference=source(args.reference) if args.reference else None,
-                    parameters=dict(params, export_profile=args.export_profile),
-                    effective=result.effective, reference_count=len(refs),
+                    parameters=dict(params, export_profile=args.export_profile), effective=result.effective,
+                    reference_count=len(refs), warnings=warnings,
                     method=dict(background="linear SNIP, decreasing window" if args.snip else "off",
                                 sg_order=2 if args.smooth else None, position="sample maximum",
                                 bragg_order=1, beta="FWHM(2theta) in radians",
                                 instrumental_correction=False, dpi=300),
                     versions=dict(python=platform.python_version(), numpy=np.__version__,
-                                  scipy=scipy.__version__, matplotlib=matplotlib.__version__),
-                    warnings=warnings)
+                                  scipy=scipy.__version__, matplotlib=matplotlib.__version__))
     if args.reference:
         check = metadata["reference_check"] = compare_reference([p["two_theta_deg"] for p in result.peaks], refs)
         if not len(refs): warnings.append("参考峰均在扫描范围以外")
@@ -55,10 +50,9 @@ def run(args):
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
     targets = ["peaks.csv", "annotated.png", "params.json"] + (["profile.csv"] if args.export_profile else [])
-    for name in targets:
-        target = out / name
+    for target in map(out.joinpath, targets):
         if target.exists() and any(p and target.samefile(p) for p in (args.input, args.reference)):
-            raise ValueError(f"输出 {name} 会覆盖输入，请更改 --out")
+            raise ValueError(f"输出 {target.name} 会覆盖输入，请更改 --out")
         if target.is_dir(): raise ValueError(f"输出文件名与目录冲突：{target}")
     plot(result, refs, params, out / "annotated.png")
     with (out / "peaks.csv").open("w", encoding="utf-8-sig", newline="") as f:
@@ -69,14 +63,12 @@ def run(args):
         profile = np.c_[result.x, result.raw, result.background, result.corrected]
         np.savetxt(out / "profile.csv", profile, delimiter=",", fmt="%.15g", comments="",
                    header="two_theta_deg,raw_intensity,background,corrected_intensity")
-    (out / "params.json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False,
-                                                allow_nan=False) + "\n", encoding="utf-8")
+    (out/"params.json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False, allow_nan=False)+"\n", "utf8")
     for warning in warnings: print("警告：", warning, file=sys.stderr)
     if len(refs):
         print(f"参考线 {len(refs)} 条，唯一配对 {check['paired']} 条，匹配 {check['matched']} 条，未校正角度。")
     print(f"检出 {len(result.peaks)} 个峰，结果已保存至 {out.resolve()}")
     print("Scherrer 尺寸单位 nm，β 已转弧度，未做仪器展宽校正。")
-
 if __name__ == "__main__":
     try: run(arguments())
     except (OSError, ValueError, csv.Error) as exc: sys.exit(f"错误：{exc}")

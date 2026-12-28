@@ -1,4 +1,11 @@
 {
+  "sources.csv": [
+    "file", "local_name", "sha256", "url", "scan", "lab",
+    "instrument", "sample", "mount", "optics", "reference"
+  ],
+  "La-ref.csv": ["two_theta_deg", "hkl"],
+  "La-660b-ref.csv": ["two_theta_deg", "hkl"],
+  "Si-ref.csv": ["two_theta_deg", "hkl"],
   "summary.csv": [
     "scan", "lab", "instrument", "sample", "mount", "optics",
     "points", "step_median_deg", "auto_distance_deg", "detected_peaks",

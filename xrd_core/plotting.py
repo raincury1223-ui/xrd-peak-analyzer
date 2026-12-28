@@ -2,7 +2,6 @@
 import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
-
 def plot(result, refs, meta, path):
     x, z = result.x, result.corrected
     ink, teal, orange, gray = "#142F45", "#007F80", "#C65120", "#537086"
@@ -18,19 +17,16 @@ def plot(result, refs, meta, path):
         ax.tick_params(colors=gray, labelsize=9, length=0, pad=6)
         ax.yaxis.set_major_locator(MaxNLocator(nbins=4 if ax is upper else 3))
         ax.grid(axis="y", color="#E0E7EB", linewidth=.6)
-        ax.set_axisbelow(True)
         ax.set_ylabel("Intensity", color=ink, labelpad=10)
-        ax.set_xlim(x[0], x[-1])
+        ax.set(axisbelow=True, xlim=(x[0], x[-1]))
     lower.plot(x, result.raw, color=gray, lw=.8, label="Raw scan")
-    if result.effective["snip"]:
-        lower.plot(x, result.background, color=orange, lw=1.25, label="SNIP baseline")
+    if result.effective["snip"]: lower.plot(x, result.background, color=orange, lw=1.25, label="SNIP baseline")
     lower.set_xlabel(r"$2\theta$ (degrees)", labelpad=8, color=ink)
     upper.axhline(0, color=gray, lw=.6)
     upper.plot(x, z, color=teal, lw=.95, label="Processed scan")
     scale, bottom = z.max(), min(0, z.min())
     if len(refs):
-        upper.vlines(refs, bottom-.12*scale, bottom-.04*scale, color="#7258A8",
-                     lw=1.4, label="Reference positions")
+        upper.vlines(refs, bottom-.12*scale, bottom-.04*scale, color="#7258A8", lw=1.4, label="Reference positions")
         bottom -= .13 * scale
     upper.set_ylim(bottom - .03*scale, 1.22*scale)
     for ax in (upper, lower):
@@ -46,8 +42,7 @@ def plot(result, refs, meta, path):
         pos = np.clip(a, x[0]+gap*span/2, x[-1]-gap*span/2)
         for dy in (.072, .16, .25, .34):
             y = h + dy * scale
-            if y < 1.18*scale and all(abs(pos-u) > gap*span or abs(y-v) > .08*scale
-                                      for u, v in placed):
+            if y < 1.18*scale and all(abs(pos-u) > gap*span or abs(y-v) > .08*scale for u, v in placed):
                 upper.annotate(f"{a:.{digits}f}°", (a, h), (pos, y), ha="center", va="center",
                                color=ink, fontsize=9, weight="bold",
                                arrowprops=dict(arrowstyle="-", color=orange, lw=.65, shrinkB=3))

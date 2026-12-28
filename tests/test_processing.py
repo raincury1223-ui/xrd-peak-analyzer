@@ -1,8 +1,7 @@
 import unittest
 import numpy as np
 from examples.generate import PEAKS, synthetic
-from xrd_core.processing import analyze
-
+from xrd_core.processing import analyze, strict_match
 class ProcessingTests(unittest.TestCase):
     def test_close_lines_on_fine_scan(self):
         x = np.linspace(7, 8, 1001)
@@ -18,14 +17,16 @@ class ProcessingTests(unittest.TestCase):
             peak = analyze(x, y).peaks[0]
             self.assertEqual((peak["status"],peak["D_nm"],peak["fwhm_deg"]), ("edge",None,None))
     def test_narrow_crop_does_not_inflate_noise(self):
-        x, y = synthetic()
-        narrow = analyze(x, y, limits=(43.01, 43.35))
-        self.assertEqual(narrow.effective["noise_sigma"], analyze(x,y).effective["noise_sigma"])
+        narrow = analyze(*synthetic(), limits=(43.01, 43.35))
+        self.assertEqual(narrow.effective["noise_sigma"], analyze(*synthetic()).effective["noise_sigma"])
         self.assertEqual(narrow.peaks[0]["status"], "incomplete")
     def test_bad_arrays(self):
         for x, y in [([], []), ([1, 2, 3], [1, 2]), ([1, 3, 2], [0, 3, 0]),
                      ([1, 2, 3], [0, np.inf, 0]), ([-2, 0, 1], [0, 10, 0])]:
             self.assertRaises(ValueError, analyze, x, y)
+    def test_strict_boundary(self):
+        for delta, expected in [(.049999, True), (.05, False), (.050001, False)]:
+            for sign in (-1, 1): self.assertEqual(strict_match(40 + sign*delta - 40), expected)
     def test_spacing_includes_exact_minimum(self):
         r = analyze([10, 10.1, 10.2, 10.4, 10.5], [0, 7, 0, 9, 0], snip=0, distance=.3)
         self.assertEqual(len(r.peaks), 2)
@@ -57,12 +58,10 @@ class ProcessingTests(unittest.TestCase):
         self.assertAlmostEqual(r.peaks[1]["fwhm_deg"], 0.8)
     def test_overlap(self):
         r = analyze(np.arange(10.,19.), [0,1,7,10,8,9,6,1,0], snip=0, height=1, prominence=0.5)
-        self.assertEqual([p["status"] for p in r.peaks], ["overlap", "overlap"])
-        self.assertTrue(all(p["D_nm"] is None for p in r.peaks))
+        self.assertEqual([(p["status"],p["D_nm"]) for p in r.peaks], [("overlap",None)]*2)
     def test_bad_options_and_no_peaks(self):
         x, y = synthetic()
         for kw in [dict(smooth=6), dict(snip=-3), dict(k=0), dict(wavelength=np.nan),
                    dict(limits=(30, 20)), dict(prominence=10000), dict(distance=-1)]:
             self.assertRaises(ValueError, analyze, x, y, **kw)
-        for curve in (np.ones_like(x), x, np.zeros_like(x)):
-            self.assertRaisesRegex(ValueError, "峰", analyze, x, curve)
+        for curve in (np.ones_like(x), x, np.zeros_like(x)): self.assertRaisesRegex(ValueError, "峰", analyze, x, curve)

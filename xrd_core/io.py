@@ -2,7 +2,6 @@
 import csv, re
 from pathlib import Path
 import numpy as np
-
 def decode(path):
     raw = path.read_bytes()
     if not raw.strip(): raise ValueError(f"{path.name} 为空文件")
@@ -12,7 +11,6 @@ def decode(path):
         try: return raw.decode(encoding)
         except UnicodeDecodeError: pass
     raise ValueError("无法解码文本，请另存为 UTF-8")
-
 def fields(line):
     if ";" not in line and ("\t" in line or re.fullmatch(r"\d+,\d+\s+[-+]?\d+(,\d+)?", line)):
         return [s.strip('"').replace(",", ".") for s in line.split()]
@@ -21,7 +19,6 @@ def fields(line):
             row = next(csv.reader([line], delimiter=sep, skipinitialspace=True))
             return row if sep == "," else [s.replace(",", ".") for s in row]
     return line.split()
-
 def read_rows(path, reference=False):
     path = Path(path)
     if path.suffix.lower() not in (".xy", ".txt", ".csv"): raise ValueError("仅支持 .xy / .txt / .csv 文本，不能读取 .raw")
@@ -29,8 +26,10 @@ def read_rows(path, reference=False):
     for line_no, line in enumerate(decode(path).splitlines(), 1):
         line = line.split("#", 1)[0].strip()
         if not line or line.startswith(("!", "//", "%", ";")): continue
-        if not rows and re.match(r"2\s*(theta|θ|th\b)", line, re.I): continue
         parts = fields(line)
+        if reference and "two_theta_deg" in parts and (parts[0]!="two_theta_deg" or parts.count("two_theta_deg")!=1):
+            raise ValueError(f"{path.name} 第 {line_no} 行角度列必须唯一且位于首列")
+        if not rows and re.match(r"2\s*(theta|θ|th\b)", line, re.I): continue
         try: angle = float(parts[0])
         except ValueError:
             if not rows: continue
@@ -43,10 +42,7 @@ def read_rows(path, reference=False):
         rows.append((angle, value))
     if not rows: raise ValueError(f"{path.name} 未找到数值数据，请检查表头与分隔符")
     return np.array(rows).T
-
-def read_reference(path):
-    return np.unique(read_rows(path, True)[0])
-
+def read_reference(path): return np.unique(read_rows(path, True)[0])
 def read_scan(path):
     x, y = read_rows(path)
     if len(x) < 3: raise ValueError("扫描至少需要 3 个数据点")

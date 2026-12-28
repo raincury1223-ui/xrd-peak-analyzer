@@ -58,5 +58,19 @@
       "10 1\n11 bad\n12 3",
       "第 2 行"
     ]
+  ],
+  "invalid_refs": [
+    "two_theta_deg,hkl\nnan,100",
+    "two_theta_deg,hkl\ninf,100",
+    "two_theta_deg,hkl\n181,100",
+    "two_theta_deg,hkl\n-1,100",
+    "two_theta_deg,hkl\n20,100\n20,110",
+    "two_theta_deg,hkl\n30,100\n20,110",
+    "two_theta_deg,hkl\n20,100,extra",
+    "two_theta_deg,hkl\n20,",
+    "two_theta_deg,hkl\n20",
+    "two_theta_deg,hkl\n20,xyz",
+    "hkl,two_theta_deg\n100,20",
+    "two_theta_deg,two_theta_deg,hkl\n21,20,100"
   ]
 }

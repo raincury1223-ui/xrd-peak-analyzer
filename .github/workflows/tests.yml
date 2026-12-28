@@ -29,7 +29,14 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
       - name: Run all tests
-        run: python -m unittest discover -s tests -v
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -v 2>&1 | tee tests.log
+          awk '/^Ran [0-9]+ tests? in / {count=$2} END {exit !(count >= 28)}' tests.log || {
+            echo "::error::Expected at least 28 tests. Check unittest discovery."
+            exit 1
+          }
       - name: Run the default CLI on the example scan
         run: python xrd.py examples/synthetic.xy --out out/
       - name: Check the 600-line Python budget
@@ -54,11 +61,19 @@ jobs:
         run: |
           python reproduce.py
           echo "Verified 47 scans and 827 peak records. Source cache hit — ${{ steps.copper.outputs.cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
-      - name: Show differences from the copper benchmark
-        if: failure() && runner.os == 'Linux'
+      - name: Verify rollback when the last benchmark row changes
+        if: runner.os == 'Linux'
         run: |
-          for table in summary.csv peaks.csv; do
-            if test -f "out/cross/$table"; then
-              diff -u "validation/copper/$table" "out/cross/$table" | head -100 || true
-            fi
-          done
+          audit=$(mktemp -d)
+          cp -r reproduce.py xrd_core validation out "$audit/"
+          cd "$audit"
+          echo "previous summary" > out/cross/summary.csv
+          echo "previous scan" > out/cross/XP-La.xy
+          sha256sum out/cross/*.{xy,csv} > previous.sha256
+          sed -i '$s/$/,changed/' validation/copper/peaks.csv
+          if python reproduce.py > failure.log 2>&1; then
+            echo "::error::Accepted a changed peak record"
+            exit 1
+          fi
+          grep -F "Mismatch in peaks.csv" failure.log
+          sha256sum --check --quiet previous.sha256
