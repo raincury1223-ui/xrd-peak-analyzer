@@ -133,7 +133,7 @@ python -m unittest -v
 
 前两条重建示例，最后一条独立运行测试。空文件、坏行、无峰或参数错误会返回非零退出码，终端给出错误原因。若输出目录保留了之前成功运行的文件，以本次命令退出状态为准。
 
-每次推送及拉取请求都会触发 [GitHub Actions](.github/workflows/tests.yml)，在 Windows 和 Ubuntu 的 Python 3.11 环境运行完整测试，并用默认命令处理示例谱。
+每次推送及拉取请求都会触发 [GitHub Actions](.github/workflows/tests.yml)。Windows 和 Ubuntu 均用 Python 3.11 运行全部单元测试和示例命令。Ubuntu 还检查 Python 总行数不超过 600，并重新计算 47 份实验谱，逐行核对 47 条汇总和 827 条峰记录。任一差异都会使工作流失败。
 
 ## 许可证
 

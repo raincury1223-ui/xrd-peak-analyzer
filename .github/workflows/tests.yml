@@ -32,3 +32,33 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Run the default CLI on the example scan
         run: python xrd.py examples/synthetic.xy --out out/
+      - name: Check the 600-line Python budget
+        if: runner.os == 'Linux'
+        run: |
+          lines=$(git ls-files -z '*.py' | xargs -0 awk 'END {print NR}')
+          echo "Python lines including tests and reproduction script — $lines"
+          test "$lines" -le 600
+      - name: Cache copper scan sources only
+        if: runner.os == 'Linux'
+        id: copper
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: copper-sources-v1-${{ hashFiles('validation/copper/sources.csv') }}
+          path: |
+            out/cross/*.gsas
+            out/cross/*.txt
+            out/cross/*.bz2
+            out/cross/*.zip
+      - name: Reproduce 47 scans and check all 827 peak records
+        if: runner.os == 'Linux'
+        run: |
+          python reproduce.py
+          echo "Verified 47 scans and 827 peak records. Source cache hit — ${{ steps.copper.outputs.cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Show differences from the copper benchmark
+        if: failure() && runner.os == 'Linux'
+        run: |
+          for table in summary.csv peaks.csv; do
+            if test -f "out/cross/$table"; then
+              diff -u "validation/copper/$table" "out/cross/$table" | head -100 || true
+            fi
+          done
