@@ -48,5 +48,40 @@
     "scipy": "1.17.1",
     "matplotlib": "3.11.2"
   },
-  "warnings": []
+  "warnings": [],
+  "reference_check": {
+    "radius_deg": 0.1,
+    "tolerance_deg": 0.05,
+    "correction_applied": false,
+    "paired": 3,
+    "matched": 3,
+    "mean_delta_deg": 0.013333333333333334,
+    "same_side": false,
+    "rows": [
+      {
+        "reference_deg": 24.37,
+        "candidates_deg": [
+          24.36
+        ],
+        "delta_deg": -0.01,
+        "status": "match"
+      },
+      {
+        "reference_deg": 43.18,
+        "candidates_deg": [
+          43.2
+        ],
+        "delta_deg": 0.02,
+        "status": "match"
+      },
+      {
+        "reference_deg": 65.23,
+        "candidates_deg": [
+          65.26
+        ],
+        "delta_deg": 0.03,
+        "status": "match"
+      }
+    ]
+  }
 }

@@ -3,6 +3,26 @@ import numpy as np
 from scipy.signal import find_peaks, savgol_filter
 from .physics import spacing, scherrer
 
+def compare_reference(angles, refs):
+    """只比较双向唯一的邻峰，保留未匹配和可能混入伴峰的参考线。"""
+    radius, tolerance = .1, .05
+    angles, refs = np.sort(angles), np.unique(refs)
+    def nearby(values, center):
+        lo, hi = values.searchsorted([center-radius-1e-12, center+radius+1e-12])
+        return values[lo:hi]
+    rows, errors = [], []
+    for ref in refs:
+        candidates = nearby(angles, ref)
+        delta = None
+        status = "ambiguous" if len(candidates) else "missing"
+        if len(candidates) == 1 and len(nearby(refs, candidates[0])) == 1:
+            delta = round(float(candidates[0] - ref), 12)
+            errors.append(delta)
+            status = "match" if abs(delta) < tolerance else "outside"
+        rows.append(dict(reference_deg=float(ref), candidates_deg=candidates.tolist(), delta_deg=delta, status=status))
+    return dict(radius_deg=radius, tolerance_deg=tolerance, correction_applied=False, paired=len(errors),
+                matched=sum(abs(d) < tolerance for d in errors), mean_delta_deg=np.mean(errors) if errors else None,
+                same_side=len(errors) >= 2 and (max(errors) < 0 or min(errors) > 0), rows=rows)
 
 def baseline(y, window):
     """线性强度域 SNIP，按递减半窗迭代削峰。"""
@@ -10,7 +30,6 @@ def baseline(y, window):
     for k in range(window, 0, -1):
         b[k:-k] = np.minimum(b[k:-k], (b[:-2*k] + b[2*k:]) / 2)
     return b
-
 
 def crossings(x, y, i):
     """在扣背景后的半峰高处按实际角度插值。"""
@@ -25,7 +44,6 @@ def crossings(x, y, i):
         return x[j] + (half - y[j]) * (x[k] - x[j]) / (y[k] - y[j])
     return side(-1), side(1)
 
-
 @dataclass
 class Result:
     x: np.ndarray
@@ -34,7 +52,6 @@ class Result:
     corrected: np.ndarray
     peaks: list
     effective: dict
-
 
 def analyze(x, y, *, limits=None, smooth=0, snip=40, height=None, prominence=None,
             distance=None, wavelength=1.5406, k=0.9):
@@ -64,8 +81,7 @@ def analyze(x, y, *, limits=None, smooth=0, snip=40, height=None, prominence=Non
     x, raw, bg, z = x[keep], y[keep], bg[keep], (signal - bg)[keep]
     if len(x) < 3:
         raise ValueError("裁剪范围内不足 3 个数据点")
-    # 一阶差分 MAD 估计噪声，平谱上过滤浮点舍入误差。
-    # 用整条扫描估计噪声，避免窄裁剪内的峰侧斜率主导阈值。
+    # 用整条扫描的一阶差分 MAD 估计噪声，避免窄裁剪内的峰侧斜率主导阈值。
     diff = np.diff(y)
     noise = np.median(np.abs(diff - np.median(diff))) / (0.67449 * np.sqrt(2))
     floor = np.max(np.abs(raw)) * 1e-12

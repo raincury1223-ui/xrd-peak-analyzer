@@ -1,19 +1,14 @@
 """从两列 2θ–强度文本读取 XRD 峰位、FWHM、晶面间距和 Scherrer 尺寸。"""
-import argparse
-import csv
-import hashlib
-import json
+import argparse, csv, hashlib, json
 from pathlib import Path
-import platform
-import sys
+import platform, sys
 
 import matplotlib
 import numpy as np
 import scipy
 from xrd_core.io import read_reference, read_scan
 from xrd_core.plotting import plot
-from xrd_core.processing import analyze
-
+from xrd_core.processing import analyze, compare_reference
 
 def arguments():
     p = argparse.ArgumentParser(description=__doc__,
@@ -33,10 +28,8 @@ def arguments():
     p.add_argument("--k", type=float, default=.9, help="Scherrer 形状因子")
     return p.parse_args()
 
-
 def source(path):
     return dict(file=path.as_posix(), sha256=hashlib.sha256(path.read_bytes()).hexdigest())
-
 
 def run(args):
     params = {key: val for key, val in vars(args).items()
@@ -46,8 +39,6 @@ def run(args):
     refs = refs[(refs >= result.x[0]) & (refs <= result.x[-1])]
     warnings = [f"峰 {p['peak_id']}: {p['status']}，不报告 FWHM 和 D"
                 for p in result.peaks if p["status"] != "ok"]
-    if args.reference and not len(refs):
-        warnings.append("参考峰均在扫描范围以外")
     if result.effective["snip"] != args.snip:
         warnings.append("数据点数较少，已缩小 SNIP 半窗")
     if result.effective["scan_points"] < 15:
@@ -65,11 +56,15 @@ def run(args):
                     versions=dict(python=platform.python_version(), numpy=np.__version__,
                                   scipy=scipy.__version__, matplotlib=matplotlib.__version__),
                     warnings=warnings)
+    if args.reference:
+        check = metadata["reference_check"] = compare_reference([p["two_theta_deg"] for p in result.peaks], refs)
+        if not len(refs):
+            warnings.append("参考峰均在扫描范围以外")
+        elif check["paired"] >= 5 and check["same_side"] and abs(check["mean_delta_deg"]) >= check["tolerance_deg"]:
+            warnings.append(f"唯一配对的峰均向同一侧偏移，平均偏差 {check['mean_delta_deg']:+.5f}°，请核对波长、样品和仪器")
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
-    targets = ["peaks.csv", "annotated.png", "params.json"]
-    if args.export_profile:
-        targets.append("profile.csv")
+    targets = ["peaks.csv", "annotated.png", "params.json"] + (["profile.csv"] if args.export_profile else [])
     for name in targets:
         target = out / name
         if target.exists() and any(p and target.samefile(p) for p in (args.input, args.reference)):
@@ -89,9 +84,11 @@ def run(args):
                                                 allow_nan=False) + "\n", encoding="utf-8")
     for warning in warnings:
         print("警告：", warning, file=sys.stderr)
+    if len(refs):
+        print(f"参考线 {len(refs)} 条，唯一配对 {check['paired']} 条，"
+              f"其中 {check['matched']} 条绝对偏差小于 {check['tolerance_deg']}°，未校正角度。")
     print(f"检出 {len(result.peaks)} 个峰，结果已保存至 {out.resolve()}")
     print("Scherrer 尺寸单位 nm，β 已转弧度，未做仪器展宽校正。")
-
 
 if __name__ == "__main__":
     try:

@@ -1,9 +1,7 @@
 """读取仪器文本。表头可以跳过，数据段中的坏行必须报告。"""
-import csv
-import re
+import csv, re
 from pathlib import Path
 import numpy as np
-
 
 def decode(path):
     raw = path.read_bytes()
@@ -20,18 +18,14 @@ def decode(path):
             pass
     raise ValueError("无法解码文本，请另存为 UTF-8")
 
-
 def fields(line):
     if ";" not in line and ("\t" in line or re.fullmatch(r"\d+,\d+\s+[-+]?\d+(,\d+)?", line)):
         return [s.strip('"').replace(",", ".") for s in line.split()]
     for sep in (";", ","):
         if sep in line:
             row = next(csv.reader([line], delimiter=sep, skipinitialspace=True))
-            if sep != ",":
-                row = [s.replace(",", ".") for s in row]
-            return row
+            return row if sep == "," else [s.replace(",", ".") for s in row]
     return line.split()
-
 
 def read_rows(path, reference=False):
     path = Path(path)
@@ -64,10 +58,8 @@ def read_rows(path, reference=False):
         raise ValueError(f"{path.name} 未找到数值数据，请检查表头与分隔符")
     return np.array(rows).T
 
-
 def read_reference(path):
     return np.unique(read_rows(path, True)[0])
-
 
 def read_scan(path):
     x, y = read_rows(path)

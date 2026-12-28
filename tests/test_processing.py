@@ -3,7 +3,6 @@ import numpy as np
 from examples.generate import PEAKS, synthetic
 from xrd_core.processing import analyze
 
-
 class ProcessingTests(unittest.TestCase):
     def test_close_lines_on_fine_scan(self):
         x = np.linspace(7, 8, 1001)

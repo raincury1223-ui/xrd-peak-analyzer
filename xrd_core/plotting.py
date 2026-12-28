@@ -3,7 +3,6 @@ import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
 
-
 def plot(result, refs, meta, path):
     x, z = result.x, result.corrected
     ink, teal, orange, gray = "#142F45", "#007F80", "#C65120", "#537086"

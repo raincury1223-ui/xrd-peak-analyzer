@@ -1,22 +1,19 @@
-import csv
-import hashlib
-import json
+import csv, hashlib, json
 from pathlib import Path
-import subprocess
-import sys
-import tempfile
-import unittest
+import subprocess, sys, tempfile, unittest
 import numpy as np
 from xrd_core.io import read_scan, read_reference
+from xrd_core.processing import compare_reference
 
 ROOT = Path(__file__).resolve().parents[1]
 
-
 class IOTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.folder = Path(tmp.name)
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def cli(self, *args):
+        return subprocess.run([sys.executable, "-X", "utf8", ROOT / "xrd.py", *args],
+                              capture_output=True, encoding="utf-8")
 
     def test_dialects(self):
         for name, text, encoding in [
@@ -47,9 +44,7 @@ class IOTests(unittest.TestCase):
             with self.subTest(text=text):
                 path = self.folder / "scan.txt"
                 path.write_text(text)
-                run = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "xrd.py"),
-                                      str(path), "--out", str(self.folder / "out")],
-                                     capture_output=True, encoding="utf-8")
+                run = self.cli(path, "--out", self.folder / "out")
                 self.assertNotEqual(run.returncode, 0)
                 self.assertNotIn("Traceback", run.stderr)
                 self.assertIn(reason, run.stderr)
@@ -59,27 +54,38 @@ class IOTests(unittest.TestCase):
         ref = self.folder / "profile.csv"
         original = b"two_theta_deg\n24.37\n"
         ref.write_bytes(original)
-        run = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "xrd.py"),
-                              str(ROOT / "examples/synthetic.xy"), "--export-profile",
-                              "--out", str(self.folder), "--reference", str(ref)],
-                             capture_output=True, encoding="utf-8")
+        run = self.cli(ROOT / "examples/synthetic.xy", "--export-profile", "--out", self.folder, "--reference", ref)
         self.assertNotEqual(run.returncode, 0)
         self.assertIn("覆盖输入", run.stderr)
         self.assertEqual(ref.read_bytes(), original)
         self.assertFalse((self.folder / "annotated.png").exists())
 
+    def test_ambiguous_doublet_and_shared_peak(self):
+        report = compare_reference([19.93, 20.04, 30.02, 40.05, 50.1], [20, 30, 30.04, 40, 50, 60])
+        self.assertEqual([r["status"] for r in report["rows"]], ["ambiguous"]*3 + ["outside"]*2 + ["missing"])
+        self.assertEqual(report["matched"], 0)
+        self.assertIsNone(report["rows"][0]["delta_deg"])
+
+    def test_cu_without_correction(self):
+        with (ROOT / "validation/matches.csv").open(encoding="utf8") as f:
+            cu = [r for r in csv.DictReader(f) if r["scan"] == "Cu"]
+        report = compare_reference([float(r["new_nearest_deg"]) for r in cu], [float(r["ref_2theta_deg"]) for r in cu])
+        self.assertEqual((report["matched"], report["paired"]), (5, 20))
+        self.assertAlmostEqual(report["mean_delta_deg"], -.05784, places=5)
+        self.assertTrue(report["same_side"])
+
     def test_cli(self):
         ref = ROOT / "examples/reference.csv"
         self.assertEqual(len(read_reference(ref)), 3)
-        cmd = [sys.executable, str(ROOT / "xrd.py"), str(ROOT / "examples/synthetic.xy"),
-               "--out", str(self.folder), "--reference", str(ref), "--export-profile"]
-        subprocess.run(cmd, check=True, capture_output=True)
+        run = self.cli(ROOT / "examples/synthetic.xy", "--out", self.folder, "--reference", ref, "--export-profile")
+        self.assertEqual(run.returncode, 0, run.stderr)
         with (self.folder / "peaks.csv").open(encoding="utf-8-sig") as f:
-            rows = list(csv.DictReader(f))
-        self.assertEqual(len(rows), 3)
+            self.assertEqual(len(list(csv.DictReader(f))), 3)
         meta = json.loads((self.folder / "params.json").read_text(encoding="utf-8"))
         self.assertEqual(meta["parameters"]["wavelength"], 1.5406)
         self.assertEqual(meta["effective"]["snip"], 40)
+        self.assertEqual(meta["reference_check"]["matched"], 3)
+        self.assertFalse(meta["reference_check"]["correction_applied"])
         profile = np.loadtxt(self.folder / "profile.csv", delimiter=",", skiprows=1).T
         self.assertEqual(profile.shape, (4, 3501))
         np.testing.assert_allclose(profile[1] - profile[2], profile[3], atol=1e-9)

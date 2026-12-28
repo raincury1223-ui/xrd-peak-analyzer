@@ -2,7 +2,6 @@ import unittest
 import math
 from xrd_core.physics import spacing, scherrer
 
-
 class PhysicsTests(unittest.TestCase):
     def test_bragg(self):
         self.assertAlmostEqual(spacing(60, 1.5406), 1.5406)
