@@ -38,8 +38,8 @@ jobs:
         run: |
           set -o pipefail
           python -m unittest discover -s tests -v 2>&1 | tee tests.log
-          awk '/^Ran [0-9]+ tests? in / {count=$2} END {exit !(count >= 29)}' tests.log || {
-            echo "::error::Expected at least 29 tests. Check unittest discovery."
+          awk '/^Ran [0-9]+ tests? in / {count=$2} END {exit !(count >= 31)}' tests.log || {
+            echo "::error::Expected at least 31 tests. Check unittest discovery."
             exit 1
           }
       - name: Run the default CLI on the example scan
@@ -49,6 +49,12 @@ jobs:
         run: |
           python -m pip install --no-deps -e .
           xrd-analyzer --help > /dev/null
+      - name: Check the 600-line Python budget
+        if: runner.os == 'Linux'
+        run: |
+          lines=$(git ls-files -z '*.py' | xargs -0 awk 'END {print NR}')
+          echo "Tracked Python lines including tests and reproduction script — $lines"
+          test "$lines" -le 600
       - name: Cache copper scan sources only
         if: runner.os == 'Linux'
         id: copper
@@ -65,7 +71,7 @@ jobs:
         run: |
           python reproduce.py
           echo "Verified 47 scans and 827 peak records. Source cache hit — ${{ steps.copper.outputs.cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
-      - name: Verify rollback when the last benchmark row changes
+      - name: Verify a benchmark mismatch leaves existing outputs untouched
         if: runner.os == 'Linux'
         run: |
           audit=$(mktemp -d)

@@ -18,14 +18,20 @@ The [GSAS-II wide-angle tutorial](https://advancedphotonsource.github.io/GSAS-II
 
 Direct raw-intensity maxima in disjoint $\pm 0.6^\circ$ windows match the default CLI peak positions 20/20 identically. Varying individual processing steps confirms algorithmic stability:
 
-| Check | Difference vs. Raw Maxima | Strict Matches (<0.05°) |
+| Processing check | Difference from raw maxima | Strict matches against the reference (<0.05°) |
 |---|---|---:|
 | Default spacing 0.30°, SNIP 40 pts | Identical on all 20 lines | 5/20 |
 | SNIP off, 20 pts, or 80 pts | Identical on all 20 lines | 5/20 each |
 | Spacing 0.65° | Identical on all 20 lines | 5/20 |
 | Savitzky–Golay 5 pts or 9 pts | At most 1 sampling step | 5/20, 4/20 |
-| Raw-intensity Kα₁/Kα₂ doublet fit (Kα₁ center) | Mean −0.06158°, all 20 negative | 5/20 |
-| Doublet fit with fixed height ratio $r = 0.5$ | Mean −0.06261° | 5/20 |
+
+The two comparisons below use different baselines. Each entry is the arithmetic mean over 20 lines, with the indicated baseline subtracted from the reported position. The strict count uses the absolute offset from the reference for each line.
+
+| Reported position | Mean difference from raw maximum (°) | Mean offset from reference (°) | Strict matches |
+|---|---:|---:|---:|
+| Raw maximum or default CLI | 0.00000 | −0.05784 | 5/20 |
+| Fitted Kα₁ center, free height ratio | −0.00374 | −0.06158 | 5/20 |
+| Fitted Kα₁ center, height ratio fixed at 0.5 | −0.00477 | −0.06261 | 5/20 |
 
 **Why does `--distance 0` appear to improve matching to 7/20?** Retained peaks jump from 26 to 36. Naive nearest-peak matching picks secondary peaks to the right of 37.4425°, 43.5074°, and 48.9584°, pulling two of them inside 0.05°. Predicted [Cu Kα₂ positions ($\lambda_2 = 1.54443$ Å)](https://ywcmatsci.yale.edu/sites/default/files/files/s10832-021-00263-6.pdf#page=4) from the measured primary peaks lie within 0.00462°, 0.00866°, and 0.01162° (<1 step) of those three secondary peaks. As shown in Panel B, the primary peak at 37.3675° is flanked by a probable Kα₂ satellite at 37.4594° that happens to sit closer to the Kα₁ reference line (37.4425°). Rather than inflating matches with satellites, `compare_reference` flags multi-candidate windows as `ambiguous` (with `--distance 0`, 4 windows become ambiguous and the remaining 16 unique pairs still yield 5/16).
 
@@ -38,11 +44,13 @@ I(x) = b + m(x-c) + H\bigl[V(x; c, w, \eta) + r\,V(x; c_2, w, \eta)\bigr], \quad
 c_2 = 2\arcsin\!\left(\frac{\lambda_2}{\lambda_1}\sin\frac{c}{2}\right).
 $$
 
+Here $V$ is the [unit-height pseudo-Voigt profile](README.md#fwhm-cross-check-against-pseudo-voigt-fitting). With angles in degrees, use $\lambda_1=1.5405929$ Å and $\lambda_2=1.54443$ Å and convert angles for the trigonometric functions. For each raw maximum $p$, center the window on $p$ and initialize $c=p$ with bounds $p\pm0.10^\circ$. Start $w$ at 0.09° with bounds [0.02°, 0.25°], $\eta$ at 0.5 with bounds [0, 1], and the height ratio $r$ at 0.5 with bounds [0.2, 0.8]. Initialize $H$ at the intensity range and $b$ at the window minimum, both constrained to be nonnegative. Start the unconstrained slope $m$ at zero. The first fitted ratio reached the lower bound of 0.2, so that estimate is constraint-limited. The fixed-ratio sensitivity check removes $r$ from the free parameters. [Reproduce the fits](README.md#auxiliary-fit-checks) separately from the 47-scan benchmark.
+
 Widening windows to $\pm 1.0^\circ$ shifts Kα₁ centers by at most 0.000154°; fixing $r = 0.5$ shifts them by at most 0.00910°. All 20 lines remain negatively shifted with 5/20 inside 0.05°. The CLI never rewrites peak positions or Scherrer sizes from this diagnostic fit.
 
 ## Leave-One-Out Trend Comparison
 
-Leave-one-out cross-validation RMSE across the 20 signed offsets ($\theta = 2\theta_{\mathrm{ref}}/2$, trend check only—not used for calibration):
+Leave-one-out cross-validation RMSE across the 20 signed offsets ($\theta = 2\theta_{\mathrm{ref}}/2$, trend comparison only, with no calibration applied):
 
 | Offset Model | Raw Maxima LOO-RMSE (°) | Doublet-Fit Kα₁ LOO-RMSE (°) |
 |---|---:|---:|
@@ -52,7 +60,7 @@ Leave-one-out cross-validation RMSE across the 20 signed offsets ($\theta = 2\th
 | Constant + $B\cos\theta$ | 0.00447 | 0.00157 |
 | Constant + $A\tan\theta$ | 0.00429 | 0.00172 |
 
-In flat-plate Bragg–Brentano geometry, specimen displacement produces $\Delta(2\theta) \simeq -2(s/R)\cos\theta$, matching the angular decrease in magnitude. Because zero error, specimen displacement, and lattice/wavelength terms correlate strongly ([IUCr refinement guidelines](https://journals.iucr.org/j/issues/1999/01/00/gl0561/index.html)), a single scan confirms a systematic shift without uniquely separating individual mechanical parameters.
+In flat-plate Bragg–Brentano geometry, specimen displacement produces $\Delta(2\theta) \simeq -2(s/R)\cos\theta$, where the shift is in radians, $s$ is the signed sample displacement along the surface normal and $R$ is the diffractometer radius in the same length units. The sign convention here gives a negative shift for positive $s$. This model is consistent with the decrease in offset magnitude. Because zero error, specimen displacement, and lattice/wavelength terms correlate strongly ([IUCr refinement guidelines](https://journals.iucr.org/j/issues/1999/01/00/gl0561/index.html)), a single scan confirms a systematic shift without uniquely separating individual mechanical parameters.
 
 ## Reproduction Commands
 

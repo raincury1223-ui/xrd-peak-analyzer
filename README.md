@@ -10,10 +10,10 @@ A deterministic, fully offline Python CLI for powder X-ray diffraction (XRD) ana
 
 ### Highlights
 
-- **Quality-guarded peak quantification**: adaptive minimum spacing derived from strong-peak widths (resolving narrow synchrotron doublets down to 0.068°), segment-aware half-maximum crossings for gapped scans, and explicit refusal to report FWHM / $D_{\mathrm{nm}}$ on overlapped, truncated, or boundary peaks.
+- **Peak widths and quality flags.** In the Jadarite scan, adaptive spacing retained both observed peaks at 7.446° and 7.514°. Their 0.068° separation is specific to that example. Half-height crossings stay within a continuous scan segment. The CLI omits FWHM and apparent domain size for peaks flagged `overlap`, `incomplete` or `edge`.
 - **Zero hidden angle shifting**: optional `--reference` diagnostics use mutual-unique $\pm 0.10^\circ$ pairing and emit warnings for same-side systematic offsets or large near-missing shifts without altering reported peak positions.
-- **Validated on 51 public experimental scans**: 4 synchrotron scans + 1 laboratory Cu Kα scan from APS GSAS-II tutorials ([validation/README.md](validation/README.md), [validation/Cu-LaB6.md](validation/Cu-LaB6.md)), plus a 47-scan Cu Kα LaB₆ & Si cross-validation covering Oxford IMC, NIST SRM 660c/640f, and supplementary references ([validation/copper/README.md](validation/copper/README.md)).
-- **End-to-end CI reproducibility**: GitHub Actions (Windows & Ubuntu, Python 3.11) runs Ruff linting, 29 unit/CLI/schema tests, full re-computation of all **47 Cu scans and 827 target reflections** via `python reproduce.py` against SHA-256-verified public sources, and a rollback integrity test on intentionally mutated benchmark tables.
+- **51 distinct public scans.** Four [synchrotron scans](validation/README.md) complement [47 scans evaluated against Cu Kα₁ reference positions](validation/copper/README.md). The 47 include the [APS laboratory case study](validation/Cu-LaB6.md) as `APS-La`. The D500 comparison assumes Cu radiation because the source file does not confirm the anode.
+- **Reproducible checks.** Windows and Ubuntu run the Python 3.11 test suite. Ubuntu also recomputes 47 scan summaries and 827 target-reflection records from nine SHA-256-verified sources on each push and pull request.
 
 ![Three Gaussian peaks in the synthetic benchmark scan. Top: net intensity and reference lines. Bottom: raw signal and SNIP baseline.](examples/annotated.png)
 
@@ -25,7 +25,7 @@ Orange markers denote retained peaks; purple ticks denote external reference pos
 
 ### 1. Five-Scan APS Benchmark (Adaptive Spacing)
 
-Five public experimental scans from the Advanced Photon Source (APS) GSAS-II tutorials were tested under identical settings. A fixed 0.3° minimum spacing suppressed narrow adjacent peaks (e.g., Jadarite lines separated by 0.068°). Switching to adaptive spacing estimated from strong-peak widths increased reference-line hits ($|\Delta 2\theta| < 0.05^\circ$) from **52/79 to 64/79** (coverage of designated reference lines, not full-pattern precision).
+Five public experimental scans from the Advanced Photon Source (APS) GSAS-II tutorials were each analyzed at their documented wavelength with both spacing settings. A fixed 0.3° minimum spacing suppressed narrow adjacent peaks (e.g., Jadarite lines separated by 0.068°). Switching to adaptive spacing estimated from strong-peak widths increased reference-line hits ($|\Delta 2\theta| < 0.05^\circ$) from **52/79 to 64/79**. These data informed the spacing rule. The counts measure coverage of selected reference lines and do not estimate precision across all detected peaks.
 
 ![Jadarite close-peak recovery and peak-position residuals across five APS experimental scans](validation/comparison.png)
 
@@ -33,11 +33,11 @@ Five public experimental scans from the Advanced Photon Source (APS) GSAS-II tut
 
 ### 2. Multi-Source Cu Kα LaB₆ & Si Cross-Validation
 
-To check whether systematic angular offsets occur across laboratory diffractometers, we evaluated **45 primary scans** from Oxford IMC (Bruker D8, Panalytical X'Pert Alpha1, Panalytical Empyrean Alpha 1) and NIST MML MMSD (20 mounts each of SRM 660c LaB₆ and SRM 640f Si), together with **2 supplementary comparisons** (GSAS-II tutorial Cu LaB₆ and the `xrayutilities` D500 LaB₆ scan). Across all **47 scans and 827 target reflections**, **803** paired uniquely within $\pm 0.10^\circ$ and **739** fell strictly within $0.05^\circ$. Published intensities already carry positive or negative systematic shifts depending on the scan; because 40 of 47 scans come from two NIST batches, this collection cannot estimate population incidence rates or isolate a single physical root cause.
+To check whether systematic angular offsets occur across laboratory diffractometers, we evaluated **45 primary scans** from Oxford IMC (Bruker D8, Panalytical X'Pert Alpha1, Panalytical Empyrean Alpha 1) and NIST MML MMSD (20 mounts each of SRM 660c LaB₆ and SRM 640f Si), together with **2 supplementary comparisons** (GSAS-II tutorial Cu LaB₆ and the `xrayutilities` D500 LaB₆ scan under an assumed Cu wavelength). Across all **47 scans and 827 target reflections**, **803** paired uniquely within $\pm 0.10^\circ$ and **739** fell strictly within $0.05^\circ$. Offsets of either sign are visible in the published profiles. Because 40 of 47 scans come from two NIST batches, this collection cannot estimate population incidence rates or isolate a single physical root cause.
 
 Run `python reproduce.py` from the repository root to [reproduce all 47 scans and verify all 827 peak rows](validation/copper/README.md). Network access is only needed on the first run to download the 9 SHA-256-verified public source files; subsequent runs work fully offline from cache.
 
-![Per-scan mean offsets across 47 Cu Kα scans and per-reflection offsets within Oxford IMC](validation/copper/overview.png)
+![Per-scan mean offsets across 47 scans compared with Cu Kα₁ references and per-reflection offsets within Oxford IMC](validation/copper/overview.png)
 
 ---
 
@@ -77,7 +77,7 @@ python xrd.py --help
 ## Input Formats
 
 - Accepts `.xy`, `.txt`, and `.csv` two-column text files (`2theta`, `intensity`) delimited by whitespace, tabs, commas, or semicolons. Decimal points (`.`) are recommended; decimal commas are supported with semicolons, tabs, or whitespace pairs. Decodes UTF-8 (with or without BOM), UTF-16 (with BOM), GB18030, and CP1252.
-- Leading text headers, blank lines, and comments starting with `#`, `!`, `%`, `//`, or `;` are skipped. Malformed rows inside the data section raise an error with the 1-based line number. Scans require at least 3 strictly monotonic points within $[0^\circ, 180^\circ]$; descending scans are automatically reversed.
+- Leading text headers, blank lines and comments starting with `#`, `!`, `%` or `//` are skipped. A leading `;` followed by a numeric intensity in a semicolon-delimited scan can indicate a missing angle and is rejected. Malformed rows inside the data section raise an error with the 1-based line number. Scans require at least 3 strictly monotonic points within $[0^\circ, 180^\circ]$; descending scans are automatically reversed.
 - Once a semicolon-delimited header or data row is seen, a subsequent row with a missing angle and numeric intensity (e.g., `;500`) is rejected with its line number rather than silently ignored as a comment. Text comments starting with `;` remain valid; use `#` for numeric comments.
 - Binary `.raw` files must be exported to two-column text in instrument software first.
 - `--reference` reads $2\theta$ values from **column 1** of a CSV file (extra columns are ignored as notes). Reference lines must match the scan wavelength; they never alter peak detection or constitute phase identification ([example format](examples/reference.csv)).
@@ -158,10 +158,15 @@ Formula check at $2\theta = 60^\circ$, $\mathrm{FWHM} = 0.2^\circ$, $\lambda = 1
 python examples/generate.py
 python xrd.py examples/synthetic.xy --reference examples/reference.csv --out examples/
 python -m unittest discover -s tests -v
-ruff check .
+python -m pip install ruff
+python -m ruff check .
 ```
 
-Every push and pull request runs [GitHub Actions](.github/workflows/tests.yml) on Windows and Ubuntu (Python 3.11): Ruff lint check, all 29+ unit/CLI/export/schema tests, editable package entry-point verification, full 47-scan / 827-peak reproduction via `reproduce.py`, and a rollback test confirming failed reproductions leave previous outputs intact.
+[GitHub Actions](.github/workflows/tests.yml) runs all 31 tests and the example CLI on both Windows and Ubuntu with Python 3.11. The suite covers six-field `Result` unpacking and rollback after a partial file replacement. Ubuntu additionally runs Ruff, enforces the 600-line limit across all tracked Python files (including tests and reproduction), checks the editable package entry point and runs `python reproduce.py`. A separate Ubuntu check mutates the last benchmark row and verifies that validation fails before existing results are replaced.
+
+The 600-line budget counts physical lines in all tracked `.py` files. [Ruff settings](pyproject.toml) permit compact guards and grouped imports and set a 136-character line limit.
+
+The [five-scan analysis and auxiliary fits](validation/README.md#local-reproduction) are separate research checks. The 47-scan workflow does not refit pseudo-Voigt profiles.
 
 ## License
 

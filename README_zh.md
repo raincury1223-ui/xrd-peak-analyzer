@@ -20,9 +20,9 @@
 
 **铜靶 LaB₆ 的 20 个主峰都已检出，只有 5 个落在 0.05° 内。** 原始谱峰顶与默认输出逐一重合，20 个峰都向低角度偏移。独立双线拟合仍为 5/20。详见[铜靶排查与逐峰对照](validation/Cu-LaB6.md)和[五组实验的比较方法](validation/README.md)。
 
-**铜靶 LaB₆ 与 Si 交叉验证。** 牛津大学与 NIST 共 45 份扫描，另有 2 份补充对照。47 份谱的 827 条目标线中，803 条双向唯一配对，739 条绝对偏差小于 0.05°。多组发布谱已有同向偏差，方向随扫描而异。重复测量集中于 NIST，无法据此推断发生率或认定偏移主因。在仓库根目录运行 `python reproduce.py` 即可[复算全部 47 份扫描](validation/copper/README.md)。
+**铜靶 LaB₆ 与 Si 交叉验证。** 牛津大学与 NIST 共 45 份扫描，另有 2 份补充对照，其中 APS-La 就是上文的铜靶 LaB₆，另一份 D500 谱按铜靶假设比较，原文件未确认靶材。与 4 份同步辐射扫描合计 51 份独立文件。47 份谱的 827 条目标线中，803 条双向唯一配对，739 条绝对偏差小于 0.05°。多组发布谱已有同向偏差，方向随扫描而异。重复测量集中于 NIST，无法据此推断发生率或认定偏移主因。在仓库根目录运行 `python reproduce.py` 即可[复算全部 47 份扫描](validation/copper/README.md)。
 
-![47 份铜靶标样谱的平均偏差与牛津单色仪逐峰对照](validation/copper/overview.png)
+![47 份谱相对铜靶参考角的平均偏差与牛津单色仪逐峰对照](validation/copper/overview.png)
 
 ## 快速开始
 
@@ -46,7 +46,9 @@ xrd-analyzer examples/synthetic.xy --reference examples/reference.csv --export-p
 
 - 支持 `.xy`、`.txt`、`.csv` 两列文本（空格、制表符、逗号或分号分隔；支持 UTF-8、UTF-16 BOM、GB18030、CP1252；二进制 `.raw` 需先导出文本）。
 - 详细参数表、SNIP 背景扣除、自适应最小峰间距、分段扫描断点保护、参考峰双向唯一诊断及合成谱验收表见英文主文档 [README.md](README.md)。
-- 每次推送与拉取请求均在 [GitHub Actions](.github/workflows/tests.yml) 的 Windows 与 Ubuntu（Python 3.11）上运行 Ruff 代码规范检查、29 项单元测试与导出核验、`reproduce.py` 47 份实验谱 / 827 条峰记录全量复算，以及故意篡改基准后的回滚测试。
+- 每次推送和拉取请求都会触发 [GitHub Actions](.github/workflows/tests.yml)。Windows 和 Ubuntu 使用 Python 3.11 运行全部 31 项测试和示例命令，覆盖旧脚本的六字段解包及发布中途失败后的文件恢复。
+- Ubuntu 另行运行 Ruff、检查所有受 Git 跟踪的 Python 文件合计不超过 600 行、验证可编辑安装后的命令行入口，并缓存 9 份原始文件。每次都会复核 SHA-256，复算 47 份扫描和 827 条逐峰记录，再篡改基准表末行验证失败时保留旧输出。开发环境可用 `python -m pip install ruff` 安装检查工具。
+- [五组实验谱和辅助拟合](validation/README.md#local-reproduction)单独复核。`reproduce.py` 不执行伪 Voigt 拟合。
 
 ## 许可证
 
