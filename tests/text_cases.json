@@ -11,6 +11,11 @@
       "utf-8"
     ],
     [
+      "sci_space.xy",
+      "10,0 5,0e+00\n11,0 6,0e+00\n12,0 7,0e+00",
+      "utf-8"
+    ],
+    [
       "tab.txt",
       "2 theta\tcounts\n10\t\t5\n11\t\t6\n12\t\t7",
       "utf-8"
@@ -63,19 +68,19 @@
   "cli_errors": [
     [
       "",
-      "空文件"
+      "empty"
     ],
     [
       "10 4\n11 4\n12 4",
-      "未检出峰"
+      "No peaks detected"
     ],
     [
       "10 1\n11 bad\n12 3",
-      "第 2 行"
+      "line 2"
     ],
     [
       "2theta;counts\n10;0\n11;5\n;500\n13;20\n14;0",
-      "第 4 行缺少 2θ"
+      "line 4: missing 2theta"
     ]
   ],
   "invalid_refs": [

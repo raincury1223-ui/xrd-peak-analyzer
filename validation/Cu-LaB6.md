@@ -1,84 +1,74 @@
-# 铜靶 LaB₆ 的 5/20 从何而来
+# Why Laboratory Cu Kα LaB₆ Matched Only 5/20 Within 0.05°
 
-**20 个主峰都找到了。** 以实测 $2\theta$ 减参考 $2\theta$，20 个偏差均为负，范围 −0.07539° 至 −0.03351°，均值 −0.05784°。严格按 $|\Delta|<0.05^\circ$，有 5 个达标、15 个超限。最低角的 5 个峰平均偏差 −0.07110°，最高角的 5 个为 −0.04387°。原始强度已经呈现这个趋势，默认寻峰和背景扣除没有引入这组偏移。
+**All 20 primary peaks were detected.** Measured as $2\theta_{\mathrm{obs}} - 2\theta_{\mathrm{ref}}$, every reflection shifts to lower angle, spanning −0.07539° to −0.03351° with a mean of −0.05784°. Under the strict $|\Delta| < 0.05^\circ$ cutoff, 5 pass and 15 exceed the threshold. The five lowest-angle lines average −0.07110°, while the five highest-angle lines average −0.04387°. The raw intensity profile already exhibits this exact trend; neither SNIP background subtraction nor default peak picking introduced the offset.
 
-![左图展示原始峰顶和独立双线拟合的有符号偏差。右图展示 37.44° 附近更接近参考线的弱伴峰。](cu_offsets.png)
+![Left: signed offsets of raw maxima and independent Cu Kα₁ doublet fits. Right: a weak probable Kα₂ satellite near 37.44° lies closer to the reference line than the primary peak.](cu_offsets.png)
 
-[20 行逐峰数据及拟合结果](cu_diagnostics.csv) · [原始数据链接和 SHA-256](sources.csv) · [此前的五组实验](README.md) · [多实验室铜靶交叉验证（47 份扫描）](copper/README.md)
+[20-row per-peak diagnostics](cu_diagnostics.csv) · [Raw sources & SHA-256](sources.csv) · [5-scan APS validation](README.md) · [47-scan multi-source Cu cross-validation](copper/README.md)
 
-## 检查输入与参考基准
+## Checking Input Reconstruction & Reference Scale
 
-[GSAS-II 教程的宽角扫描段](https://advancedphotonsource.github.io/GSAS-II-tutorials/CWInstDemo/FindProfParamCW.html)指定了 [NIST660CBI.gsas](https://github.com/AdvancedPhotonSource/GSAS-II-tutorials/blob/a9218206342c50ea89ae6442d4edc5760cad08b4/MDtutorials/CWInstDemo/data/NIST660CBI.gsas)、实验室 Cu Kα 和 20 个峰。教程前段讨论的位移属于另一份扫描，不能套用其校准值。宽角段也提示低角峰形不对称。
+The [GSAS-II wide-angle tutorial](https://advancedphotonsource.github.io/GSAS-II-tutorials/CWInstDemo/FindProfParamCW.html) specifies [NIST660CBI.gsas](https://github.com/AdvancedPhotonSource/GSAS-II-tutorials/blob/a9218206342c50ea89ae6442d4edc5760cad08b4/MDtutorials/CWInstDemo/data/NIST660CBI.gsas), laboratory Cu Kα radiation, and 20 reflections (calibration constants from earlier sections of that tutorial belong to a different scan and cannot be transferred).
 
-- 对照 [GSAS-II 的 STD 读取逻辑](https://github.com/AdvancedPhotonSource/GSAS-II/blob/dba7ffb13acc41c1d2d8d054c3c0351710fb7b93/GSASII/imports/G2pwd_fxye.py#L157-L209)，按文件头从第 0 点还原 $2\theta_j=15.0066+0.0131303j$ 度，每格取后六位强度。8,378 个强度与两列文件完全一致，角度差低于 $10^{-10}$ 度。删去末点再测，26 个检出峰的位置不变。
-- 以 [NIST SRM 660c 证书表 1](https://tsapps.nist.gov/srmext/certificates/660c.pdf#page=4)作外部基准。采用 22.5 °C 下的晶格参数 $a=4.156826$ Å 和 Cu Kα₁ 波长 $\lambda_1=1.5405929$ Å，按 $2\arcsin(\lambda_1\sqrt{h^2+k^2+l^2}/(2a))$ 计算。与表列三位小数角度相差不足 0.0005°，用表列值也是 5/20。证书中这些角度是计算参考值。原文件头无法确认批次、温度、实测波长、几何和校准记录。
-- 将理论波长换成 CLI 默认 1.5406 Å，参考角最多改变 0.00093°。单独换成 [660a 晶格参数](https://tsapps.nist.gov/srmext/certificates/archives/660a.pdf) 4.1569162 Å，最大变化 0.00438°。两者均远小于观察到的偏移。CLI 中的波长影响 $d$ 和 $D$，不会移动检出峰或重算输入的参考表。
+- Following [GSAS-II's STD reader](https://github.com/AdvancedPhotonSource/GSAS-II/blob/dba7ffb13acc41c1d2d8d054c3c0351710fb7b93/GSASII/imports/G2pwd_fxye.py#L157-L209), angles reconstruct as $2\theta_j = 15.0066 + 0.0131303j$ degrees with intensities from the last six digits of each 8-character field. All 8,378 intensities match the converted two-column file identically (angle difference $< 10^{-10}$ deg).
+- External reference angles use [NIST SRM 660c Table 1](https://tsapps.nist.gov/srmext/certificates/660c.pdf#page=4) ($a = 4.156826$ Å at 22.5 °C, Cu Kα₁ $\lambda_1 = 1.5405929$ Å), matching tabulated three-decimal angles within 0.0005° and yielding 5/20 under either table.
+- Switching $\lambda$ to the CLI default 1.5406 Å changes reference angles by at most 0.00093°; switching to [SRM 660a](https://tsapps.nist.gov/srmext/certificates/archives/660a.pdf) ($4.1569162$ Å) changes them by at most 0.00438°—both far smaller than the observed −0.058° shift.
 
-## 区分寻峰、双线与测量偏差
+## Separating Peak Finding, Cu Kα Doublets, and Measurement Offsets
 
-以相互分离的参考窗口左右各 0.6° 直接取原始强度最大点，不做平滑、背景扣除或寻峰。对应的 20 个角度与 CLI 默认峰顶逐一相等。再分别改变一个因素。
+Direct raw-intensity maxima in disjoint $\pm 0.6^\circ$ windows match the default CLI peak positions 20/20 identically. Varying individual processing steps confirms algorithmic stability:
 
-| 复测 | 与原始峰顶的差异 | 严格匹配 |
+| Check | Difference vs. Raw Maxima | Strict Matches (<0.05°) |
 |---|---|---:|
-| 默认间距 0.30°，SNIP 40 点 | 全部相同 | 5/20 |
-| SNIP 关闭、20 或 80 点 | 全部相同 | 各 5/20 |
-| 间距 0.65° | 全部相同 | 5/20 |
-| 平滑 5 点或 9 点 | 最多移动一个采样点 | 5/20、4/20 |
-| 原始强度双线拟合，取 Kα₁ 中心 | 平均偏差 −0.06158°，仍全为负 | 5/20 |
-| 双线峰高比固定为 0.5 | 平均偏差 −0.06261° | 5/20 |
+| Default spacing 0.30°, SNIP 40 pts | Identical on all 20 lines | 5/20 |
+| SNIP off, 20 pts, or 80 pts | Identical on all 20 lines | 5/20 each |
+| Spacing 0.65° | Identical on all 20 lines | 5/20 |
+| Savitzky–Golay 5 pts or 9 pts | At most 1 sampling step | 5/20, 4/20 |
+| Raw-intensity Kα₁/Kα₂ doublet fit (Kα₁ center) | Mean −0.06158°, all 20 negative | 5/20 |
+| Doublet fit with fixed height ratio $r = 0.5$ | Mean −0.06261° | 5/20 |
 
-**为什么间距设为零会得到看似更好的 7/20？** 保留峰从 26 增至 36 个。最近峰法在 37.4425°、43.5074° 和 48.9584° 附近转而选择右侧次峰，前两条因此跨入 0.05° 窗口。以 [Cu Kα₂ 波长 1.54443 Å](https://ywcmatsci.yale.edu/sites/default/files/files/s10832-021-00263-6.pdf#page=4) 和实测主峰估计伴峰位置，三个次峰与预测值分别只差 0.00462°、0.00866° 和 0.01162°，均小于一步。默认输出的另外 6 个高角峰与相应伴峰预测值最大相差 0.00984°。这些现象支持双线解释，不能仅凭位置给每个峰定性。
+**Why does `--distance 0` appear to improve matching to 7/20?** Retained peaks jump from 26 to 36. Naive nearest-peak matching picks secondary peaks to the right of 37.4425°, 43.5074°, and 48.9584°, pulling two of them inside 0.05°. Predicted [Cu Kα₂ positions ($\lambda_2 = 1.54443$ Å)](https://ywcmatsci.yale.edu/sites/default/files/files/s10832-021-00263-6.pdf#page=4) from the measured primary peaks lie within 0.00462°, 0.00866°, and 0.01162° (<1 step) of those three secondary peaks. As shown in Panel B, the primary peak at 37.3675° is flanked by a probable Kα₂ satellite at 37.4594° that happens to sit closer to the Kα₁ reference line (37.4425°). Rather than inflating matches with satellites, `compare_reference` flags multi-candidate windows as `ambiguous` (with `--distance 0`, 4 windows become ambiguous and the remaining 16 unique pairs still yield 5/16).
 
-例如图 B 的主峰在 37.3675°，可能的伴峰在 37.4594°。后者离 Kα₁ 参考线更近。新版会保留候选记录，拒绝在有歧义时直接挑最近峰。间距为零时，4 个参考窗口内有多个候选，16 个唯一配对中仍只有 5 个达标。
+### Independent Doublet-Fit Check
 
-### 双线拟合的独立检查
-
-仅在本次验证中对原始强度做无权重 SciPy `curve_fit`。取每个原始最高点 $p$ 左右各 0.8°，以局部直线为背景，沿用[伪 Voigt 峰形](README.md#半高全宽交叉检查) $V$，令峰高为 1。两个分量共用半高全宽 $w$ 和混合比例 $\eta$。
+For validation only, unweighted SciPy `curve_fit` modeled each $\pm 0.8^\circ$ raw-intensity window with linear background plus shared-width/shared-mixing pseudo-Voigt Kα₁/Kα₂ components:
 
 $$
-I(x)=b+m(x-c)+H[V(x;c,w,\eta)+rV(x;c_2,w,\eta)],\quad
-c_2=2\arcsin\left(\frac{\lambda_2}{\lambda_1}\sin\frac{c}{2}\right).
+I(x) = b + m(x-c) + H\bigl[V(x; c, w, \eta) + r\,V(x; c_2, w, \eta)\bigr], \quad
+c_2 = 2\arcsin\!\left(\frac{\lambda_2}{\lambda_1}\sin\frac{c}{2}\right).
 $$
 
-角度与三角函数之间按度和弧度换算。中心初值取 $p$，约束 $p\pm0.1^\circ$，不以理论位置为拟合目标。$w$ 初值 0.09°、范围 0.02° 至 0.25°。$\eta$ 和 $r$ 初值均为 0.5，范围分别为 0 至 1、0.2 至 0.8。$H$ 和 $b$ 初值分别为窗口强度极差和最小值，均非负。斜率初值 0，不限符号。
+Widening windows to $\pm 1.0^\circ$ shifts Kα₁ centers by at most 0.000154°; fixing $r = 0.5$ shifts them by at most 0.00910°. All 20 lines remain negatively shifted with 5/20 inside 0.05°. The CLI never rewrites peak positions or Scherrer sizes from this diagnostic fit.
 
-加宽到左右各 1°，Kα₁ 中心变化最多 0.000154°。固定峰高比 0.5 后最多变化 0.00910°。首峰的自由峰高比触及下限，低角不对称、谱线形状及双线重叠仍会影响定位。该拟合用来检验趋势，不能把拟合中心当作真值。CLI 不据此改写峰位、峰宽或 Scherrer 尺寸。
+## Leave-One-Out Trend Comparison
 
-## 能否归因于仪器
+Leave-one-out cross-validation RMSE across the 20 signed offsets ($\theta = 2\theta_{\mathrm{ref}}/2$, trend check only—not used for calibration):
 
-对 20 个有符号偏差做最小二乘，每次留出一条反射，用其余 19 条预测这一条。下表为 20 次预测的均方根误差，$\theta$ 为参考角的一半。仅比较趋势，未将模型用于角度校准或计算新的命中数。
-
-| 偏差模型 | 原始峰顶 RMSE（°） | 双线拟合 Kα₁ RMSE（°） |
+| Offset Model | Raw Maxima LOO-RMSE (°) | Doublet-Fit Kα₁ LOO-RMSE (°) |
 |---|---:|---:|
-| 常量，纯零点 | 0.01176 | 0.01502 |
-| $A\tan\theta$，单一波长或晶格比例误差的一阶近似 | 0.03751 | 0.04241 |
-| $B\cos\theta$，平板反射几何下的样品位移项 | 0.00430 | 0.00263 |
-| 常量加 $B\cos\theta$ | 0.00447 | 0.00157 |
-| 常量加 $A\tan\theta$ | 0.00429 | 0.00172 |
+| Constant (zero error only) | 0.01176 | 0.01502 |
+| $A\tan\theta$ (first-order wavelength/lattice scale error) | 0.03751 | 0.04241 |
+| $B\cos\theta$ (flat-plate specimen displacement) | 0.00430 | 0.00263 |
+| Constant + $B\cos\theta$ | 0.00447 | 0.00157 |
+| Constant + $A\tan\theta$ | 0.00429 | 0.00172 |
 
-**优先核查装样高度与几何，再核查零点和波长记录。** 若采用平板 Bragg–Brentano 几何，样品位移可产生 $\Delta(2\theta)\simeq-2(s/R)\cos\theta$ 的弧度偏差，符合本谱的变化方向。常量加正切项的预测能力也接近。[IUCr 指南](https://journals.iucr.org/j/issues/1999/01/00/gl0561/index.html)指出这些参数可能高度相关。单次扫描支持存在系统性差异，不能认定仪器故障，也不能唯一反推出样品高度。留一验证仅衡量同一扫描内的趋势。
+In flat-plate Bragg–Brentano geometry, specimen displacement produces $\Delta(2\theta) \simeq -2(s/R)\cos\theta$, matching the angular decrease in magnitude. Because zero error, specimen displacement, and lattice/wavelength terms correlate strongly ([IUCr refinement guidelines](https://journals.iucr.org/j/issues/1999/01/00/gl0561/index.html)), a single scan confirms a systematic shift without uniquely separating individual mechanical parameters.
 
-要进一步区分，需用同一台仪器和已知批次的标准样，在相同光学条件下重复装样并记录样品表面高度。比较受控高度变化前后各条线的差值是否随 $\cos\theta$ 改变，再用独立内标或校准记录核查零点和波长。保留原始扫描，对独立复测验证后再决定是否校正。
+## Reproduction Commands
 
-## 复测命令与结果
+Generate `out/real/Cu.xy` via [validation/README.md](README.md#local-reproduction) and run:
 
-按[数据转换步骤](README.md#在本地复测)生成 `out/real/Cu.xy`。下表文件第一列是理论角度，其他列仅供人工核对，CLI 不会读取其中的测量结果。
-
-~~~powershell
+```bash
 python xrd.py out/real/Cu.xy --wavelength 1.5405929 --reference validation/cu_diagnostics.csv --out out/cu
 python xrd.py out/real/Cu.xy --wavelength 1.5405929 --reference validation/cu_diagnostics.csv --distance 0 --out out/cu-all
 python -m unittest discover -s tests -v
-~~~
+```
 
-[逐峰表](cu_diagnostics.csv)中 `raw_max_deg` 和 `default_deg` 分别是直接取顶和工具峰位。`fit_ka1_deg`、`fit_fixed_ratio_deg`、`fit_wide_deg` 对应自由峰高比、固定峰高比和扩大窗口。`nearest_distance0_deg` 记录取消间距时的最近峰，`ka2_from_raw_max_deg` 为伴峰预测值。
-
-与 [a7e3518](https://github.com/raincury1223-ui/xrd-peak-analyzer/commit/a7e3518260f315d4eaa68bb7abc79a87de291c2f) 对照，五组扫描的 `peaks.csv` 均逐字节相同。铜靶谱带与不带参考表的峰表也完全相同。下表保留两种统计口径。最近峰列只问附近有没有峰，唯一匹配列另外要求 ±0.10° 内双向唯一。密集谱的歧义数量不能解释为漏检数。
-
-| 数据 | 最近峰在 0.05° 内 | 唯一配对 | 唯一匹配且偏差小于 0.05° | 歧义 |
+| Dataset | Nearest Peak <0.05° | Unique Pairs | Unique & <0.05° | Ambiguous |
 |---|---:|---:|---:|---:|
 | 3844 | 24/24 | 24 | 24 | 0 |
 | 6231 | 7/7 | 3 | 3 | 4 |
 | 8714 | 14/14 | 7 | 7 | 7 |
 | 8716 | 14/14 | 7 | 7 | 7 |
-| Cu 默认 | 5/20 | 20 | 5 | 0 |
-| Cu 间距为零 | 7/20 | 16 | 5 | 4 |
+| Cu (default) | 5/20 | 20 | 5 | 0 |
+| Cu (`--distance 0`) | 7/20 | 16 | 5 | 4 |

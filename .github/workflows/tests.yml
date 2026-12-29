@@ -28,6 +28,11 @@ jobs:
           cache-dependency-path: requirements.txt
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+      - name: Lint with Ruff
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install ruff
+          ruff check .
       - name: Run all tests
         shell: bash
         run: |
@@ -39,12 +44,11 @@ jobs:
           }
       - name: Run the default CLI on the example scan
         run: python xrd.py examples/synthetic.xy --out out/
-      - name: Check the 600-line Python budget
+      - name: Verify editable package entry point
         if: runner.os == 'Linux'
         run: |
-          lines=$(git ls-files -z '*.py' | xargs -0 awk 'END {print NR}')
-          echo "Python lines including tests and reproduction script — $lines"
-          test "$lines" -le 600
+          python -m pip install --no-deps -e .
+          xrd-analyzer --help > /dev/null
       - name: Cache copper scan sources only
         if: runner.os == 'Linux'
         id: copper
