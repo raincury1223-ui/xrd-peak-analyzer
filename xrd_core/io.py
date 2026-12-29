@@ -14,19 +14,24 @@ def decode(path):
 def fields(line):
     if ";" not in line and ("\t" in line or re.fullmatch(r"\d+,\d+\s+[-+]?\d+(,\d+)?", line)):
         return [s.strip('"').replace(",", ".") for s in line.split()]
-    for sep in (";", ","):
-        if sep in line:
-            row = next(csv.reader([line], delimiter=sep, skipinitialspace=True))
-            return row if sep == "," else [s.replace(",", ".") for s in row]
-    return line.split()
+    if ";" not in line and "," not in line: return line.split()
+    sep = ";" if ";" in line else ","
+    row = next(csv.reader([line], delimiter=sep, skipinitialspace=True))
+    return row if sep == "," else [s.replace(",", ".") for s in row]
 def read_rows(path, reference=False):
     path = Path(path)
     if path.suffix.lower() not in (".xy", ".txt", ".csv"): raise ValueError("仅支持 .xy / .txt / .csv 文本，不能读取 .raw")
-    rows = []
+    rows, semicolon = [], False
     for line_no, line in enumerate(decode(path).splitlines(), 1):
         line = line.split("#", 1)[0].strip()
-        if not line or line.startswith(("!", "//", "%", ";")): continue
+        if not line or line.startswith(("!", "//", "%")): continue
         parts = fields(line)
+        if ";" in line and not parts[0].strip():
+            if not semicolon or len(parts) < 2: continue
+            try: float(parts[1])
+            except ValueError: continue
+            raise ValueError(f"{path.name} 第 {line_no} 行缺少 2θ 角度")
+        semicolon = ";" in line
         if reference and "two_theta_deg" in parts and (parts[0]!="two_theta_deg" or parts.count("two_theta_deg")!=1):
             raise ValueError(f"{path.name} 第 {line_no} 行角度列必须唯一且位于首列")
         if not rows and re.match(r"2\s*(theta|θ|th\b)", line, re.I): continue

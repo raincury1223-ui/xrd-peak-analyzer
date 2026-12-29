@@ -30,13 +30,13 @@ def baseline(y, window):
     b = np.array(y, dtype=float)
     for k in range(window, 0, -1): b[k:-k] = np.minimum(b[k:-k], (b[:-2*k] + b[2*k:]) / 2)
     return b
-def crossings(x, y, i):
-    """在扣背景后的半峰高处按实际角度插值。"""
+def crossings(x, y, i, section):
+    """仅在峰顶所在的连续采样段内插值求半高交点。"""
     half = y[i] / 2
     def side(step):
         j = i
-        while 0 <= j < len(x) and y[j] > half: j += step
-        if not 0 <= j < len(x): return np.nan
+        while 0 <= j < len(x) and section[j] == section[i] and y[j] > half: j += step
+        if not 0 <= j < len(x) or section[j] != section[i]: return np.nan
         return x[j] + (half - y[j]) * (x[j-step] - x[j]) / (y[j-step] - y[j])
     return side(-1), side(1)
 Result = namedtuple("Result", "x raw background corrected peaks effective")
@@ -45,8 +45,9 @@ def analyze(x, y, *, limits=None, smooth=0, snip=40, height=None, prominence=Non
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     if x.ndim != 1 or x.shape != y.shape or x.size < 3: raise ValueError("需要至少 3 对一维角度和强度数据")
     if not np.isfinite(x).all() or not np.isfinite(y).all(): raise ValueError("角度与强度须为有限数")
-    if x[0] < 0 or x[-1] > 180 or np.any(np.diff(x) <= 0): raise ValueError("2θ 应在 0° 至 180° 内严格递增")
-    if any(v < 0 or not np.isfinite(v) for v in (height,prominence,distance,wavelength,k) if v is not None):
+    start, end, dx = x[0], x[-1], np.diff(x)
+    if start < 0 or end > 180 or np.any(dx <= 0): raise ValueError("2θ 应在 0° 至 180° 内严格递增")
+    if any(v < 0 or not np.isfinite(v) for v in (height, prominence, distance, wavelength, k) if v is not None):
         raise ValueError("各参数必须是非负有限数")
     if wavelength == 0 or k == 0 or snip < 0: raise ValueError("波长和 K 必须为正，SNIP 半窗须非负")
     if smooth and (smooth < 5 or smooth % 2 == 0 or smooth > len(x)): raise ValueError("平滑窗口须为 0 或不超过数据长度且至少为 5 的奇数")
@@ -55,9 +56,10 @@ def analyze(x, y, *, limits=None, smooth=0, snip=40, height=None, prominence=Non
     signal = savgol_filter(y, smooth, 2) if smooth else y
     window = min(snip, (len(x) - 1) // 2)
     bg = baseline(signal, window) if window else np.zeros_like(signal)
-    lo, hi = limits or (x[0],x[-1])
-    start, end = x[0], x[-1]
+    lo, hi = limits or (start,end)
     keep = (x >= lo) & (x <= hi)
+    gaps = dx > 5 * np.maximum(np.r_[0,dx[:-1]], np.r_[dx[1:],0]) + 1e-12
+    section = np.r_[0,gaps.cumsum()][keep]
     x, raw, bg, z = x[keep], y[keep], bg[keep], (signal - bg)[keep]
     if len(x) < 3: raise ValueError("裁剪范围内不足 3 个数据点")
     # 用整条扫描的一阶差分 MAD 估计噪声，避免窄裁剪内的峰侧斜率主导阈值。
@@ -71,8 +73,9 @@ def analyze(x, y, *, limits=None, smooth=0, snip=40, height=None, prominence=Non
     if distance is None:
         # 仅用强峰的半突出度宽度估计分辨尺度。报告的 FWHM 仍由净峰高确定。
         strong = props["prominences"] >= .1 * z.max()
-        grid = np.arange(len(x))
-        left, right = (np.interp(props[key][strong], grid, x) for key in ("left_ips", "right_ips"))
+        a, b = props["left_ips"], props["right_ips"]
+        strong &= section[a.astype(int)] == section[np.ceil(b).astype(int)]
+        left, right = (np.interp(v[strong], np.arange(len(x)), x) for v in (a,b))
         width = np.median(right - left) if len(left) else .075
         distance = float(min(.3, max(5 * np.median(np.diff(x)), 4 * width)))
     candidates = candidates[z[candidates] > floor]
@@ -86,11 +89,10 @@ def analyze(x, y, *, limits=None, smooth=0, snip=40, height=None, prominence=Non
     if not chosen: raise ValueError("未检出峰，请检查裁剪范围、SNIP 窗口或降低高度和 prominence 阈值")
     peaks = []
     for number, i in enumerate(sorted(chosen), 1):
-        left, right = crossings(x, z, i)
+        left, right = crossings(x, z, i, section)
         width = beta = size = None
         if not np.isfinite(left + right): status = "incomplete"
-        elif positions.searchsorted(right) - positions.searchsorted(left, "right") > 1:
-            status = "overlap"
+        elif positions.searchsorted(right) - positions.searchsorted(left, "right") > 1: status = "overlap"
         elif window and min(x[i] - start, end - x[i]) < right - left:
             # SNIP 强制原谱两端的净强度为零，截断峰可能出现假交点。
             status = "edge"

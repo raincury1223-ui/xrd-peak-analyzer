@@ -34,6 +34,16 @@
       "d.csv",
       "2Theta,Intensity\n\"10\",5\n11,6\n12,7",
       "utf-8"
+    ],
+    [
+      "comment.csv",
+      "; head\nAngle;Counts\n10;5\n; temperature 25 C\n11;6\n; end of run\n12;7",
+      "utf-8"
+    ],
+    [
+      "space.txt",
+      "10 5\n;500\n11 6\n12 7",
+      "utf-8"
     ]
   ],
   "bad_data": [
@@ -43,7 +53,12 @@
     "10 1\n11 ?\n12 3",
     "10 5\n10 6\n11 4",
     "10 3\n12 nan\n13 3",
-    "11 4\n13 5\n12 6"
+    "11 4\n13 5\n12 6",
+    "10;1\n11;5\n; -5,2e+02\n12;4",
+    "2theta;counts\n;500\n10;1\n11;5\n12;4",
+    "10;1\n11;5\n;\"500\"\n12;4",
+    "10;1\n11;5\n;500;\n12;4",
+    "Angle;Counts\n\"\";500\n10;1\n11;5\n12;4"
   ],
   "cli_errors": [
     [
@@ -57,6 +72,10 @@
     [
       "10 1\n11 bad\n12 3",
       "第 2 行"
+    ],
+    [
+      "2theta;counts\n10;0\n11;5\n;500\n13;20\n14;0",
+      "第 4 行缺少 2θ"
     ]
   ],
   "invalid_refs": [

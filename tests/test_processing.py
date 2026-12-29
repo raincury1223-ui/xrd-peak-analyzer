@@ -28,8 +28,7 @@ class ProcessingTests(unittest.TestCase):
         for delta, expected in [(.049999, True), (.05, False), (.050001, False)]:
             for sign in (-1, 1): self.assertEqual(strict_match(40 + sign*delta - 40), expected)
     def test_spacing_includes_exact_minimum(self):
-        r = analyze([10, 10.1, 10.2, 10.4, 10.5], [0, 7, 0, 9, 0], snip=0, distance=.3)
-        self.assertEqual(len(r.peaks), 2)
+        self.assertEqual(len(analyze([10,10.1,10.2,10.4,10.5], [0,7,0,9,0], snip=0, distance=.3).peaks),2)
     def test_short_scan(self):
         r = analyze(np.arange(10., 15.), np.array([0., 10., 100., 10., 0.]))
         self.assertEqual((r.peaks[0]["two_theta_deg"],r.effective["snip"]), (12,2))
@@ -45,15 +44,18 @@ class ProcessingTests(unittest.TestCase):
             self.assertGreater(row["D_nm"], 0)
         self.assertEqual(max(p["relative_pct"] for p in result.peaks), 100)
     def test_crop_and_smooth(self):
-        r = analyze(*synthetic(), limits=(40, 50), smooth=9)
-        self.assertEqual(len(r.peaks), 1)
-        self.assertAlmostEqual(r.peaks[0]["two_theta_deg"], 43.18, delta=0.05)
+        peak, = analyze(*synthetic(), limits=(40, 50), smooth=9).peaks
+        self.assertAlmostEqual(peak["two_theta_deg"], 43.18, delta=0.05)
     def test_incomplete_half_height(self):
-        r = analyze(*synthetic(), limits=(43.08, 50), prominence=10)
-        self.assertEqual((r.peaks[0]["D_nm"],r.peaks[0]["fwhm_deg"]), (None,None))
+        peak = analyze(*synthetic(), limits=(43.08, 50), prominence=10).peaks[0]
+        self.assertEqual((peak["D_nm"],peak["fwhm_deg"]), (None,None))
+    def test_half_height_scan_gaps(self):
+        x = np.r_[1000:3001, 6000:9001]/100
+        for center in (30,60):
+            peak, = analyze(x, 10+500*np.exp(-4*np.log(2)*((x-center)/.2)**2)).peaks
+            self.assertEqual([peak[k] for k in ("status","fwhm_deg","beta_rad","D_nm")], ["incomplete",None,None,None])
     def test_angular_spacing(self):
-        x, y = [10, 10.1, 10.2, 10.3, 10.4, 11, 12, 13], [0, 5, 0, 9, 0, 4, 0, 0]
-        r = analyze(x, y, snip=0, distance=0.5, height=2, prominence=1)
+        r = analyze([10,10.1,10.2,10.3,10.4,11,12,13], [0,5,0,9,0,4,0,0], snip=0, distance=.5, height=2, prominence=1)
         self.assertEqual([p["two_theta_deg"] for p in r.peaks], [10.3, 11])
         self.assertAlmostEqual(r.peaks[1]["fwhm_deg"], 0.8)
     def test_overlap(self):

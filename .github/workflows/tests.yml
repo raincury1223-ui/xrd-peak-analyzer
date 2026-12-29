@@ -33,8 +33,8 @@ jobs:
         run: |
           set -o pipefail
           python -m unittest discover -s tests -v 2>&1 | tee tests.log
-          awk '/^Ran [0-9]+ tests? in / {count=$2} END {exit !(count >= 28)}' tests.log || {
-            echo "::error::Expected at least 28 tests. Check unittest discovery."
+          awk '/^Ran [0-9]+ tests? in / {count=$2} END {exit !(count >= 29)}' tests.log || {
+            echo "::error::Expected at least 29 tests. Check unittest discovery."
             exit 1
           }
       - name: Run the default CLI on the example scan

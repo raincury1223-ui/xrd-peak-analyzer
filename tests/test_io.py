@@ -9,6 +9,10 @@ EX = ROOT / "examples"
 CASES = json.loads(Path(__file__).with_name("text_cases.json").read_text("utf8"))
 class IOTests(unittest.TestCase):
     def setUp(self): self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+    def sample(self, name, text, encoding="utf8"):
+        path = self.folder/name
+        path.write_text(text, encoding=encoding)
+        return path
     def cli(self, *args, error=None):
         cmd = [sys.executable, "-X", "utf8", ROOT/"xrd.py", *args, "--out", self.folder/"out"]
         run = subprocess.run(cmd, capture_output=True, encoding="utf8")
@@ -16,28 +20,20 @@ class IOTests(unittest.TestCase):
         if error: return self.assertIn(error, run.stderr)
         return json.loads((self.folder/"out/params.json").read_text("utf8"))
     def test_dialects(self):
-        for name, text, encoding in CASES["dialects"]:
-            path = self.folder/name
-            path.write_text(text, encoding=encoding)
-            np.testing.assert_array_equal(read_scan(path), [[10,11,12],[5,6,7]])
+        for case in CASES["dialects"]:
+            np.testing.assert_array_equal(read_scan(self.sample(*case)), [[10,11,12],[5,6,7]])
     def test_bad_data(self):
-        path = self.folder/"bad.xy"
-        for text in CASES["bad_data"]:
-            path.write_text(text)
-            self.assertRaises(ValueError, read_scan, path)
+        for text in CASES["bad_data"]: self.assertRaises(ValueError, read_scan, self.sample("bad.xy",text))
         self.assertRaisesRegex(ValueError, "raw", read_scan, self.folder/"a.raw")
     def test_cli_errors(self):
-        path = self.folder/"scan.txt"
         for text, reason in CASES["cli_errors"]:
-            path.write_text(text)
-            self.cli(path, error=reason)
+            self.cli(self.sample("scan.csv",text), error=reason)
             self.assertFalse((self.folder/"out").exists())
     def test_profile_cannot_overwrite_reference(self):
-        ref = self.folder/"out/profile.csv"
-        ref.parent.mkdir()
-        ref.write_bytes(b"24.37\n")
+        (self.folder/"out").mkdir()
+        ref = self.sample("out/profile.csv","24.37")
         self.cli(EX/"synthetic.xy", "--reference", ref, "--export-profile", error="覆盖输入")
-        self.assertEqual(ref.read_bytes(), b"24.37\n")
+        self.assertEqual(ref.read_bytes(), b"24.37")
         self.assertFalse((ref.parent/"annotated.png").exists())
     def test_ambiguous_doublet_and_shared_peak(self):
         r = compare_reference([19.93,20.04,30.02,40.05,50.1,60.3], [20,30,30.04,40,50,60])
@@ -49,8 +45,7 @@ class IOTests(unittest.TestCase):
         self.assertEqual((r["matched"],r["paired"],r["same_side"],r["offset_warning"]), (5,20,True,True))
         self.assertAlmostEqual(r["mean_delta_deg"], -.05784, places=5)
     def test_large_offset_near_missing_warning(self):
-        ref = self.folder/"ref.csv"
-        np.savetxt(ref,[24.5,43.32,65.22])
+        ref = self.sample("ref.csv","24.5\n43.32\n65.22")
         meta = self.cli(EX/"synthetic.xy","--reference",ref)
         self.assertRegex(str(meta["warnings"]),r"2 条参考线.*±0\.3°")
         self.assertEqual(meta["reference_check"]["paired"],1)
@@ -84,16 +79,12 @@ class IOTests(unittest.TestCase):
             self.assertNotIn("\\",entry["file"])
             self.assertEqual(hashlib.sha256((ROOT/entry["file"]).read_bytes()).hexdigest(),entry["sha256"])
     def test_copper_inputs(self):
-        path = self.folder/"La-ref.csv"
-        for body in CASES["invalid_refs"]:
-            path.write_text(body, encoding="utf8")
-            self.assertRaises(ValueError, reproduce.rows, path)
+        for body in CASES["invalid_refs"]: self.assertRaises(ValueError, reproduce.rows, self.sample("La-ref.csv",body))
     def test_copper_headers(self):
         for name in reproduce.FIELDS:
-            path = self.folder/name
             header,*body = reproduce.baseline(ROOT/"validation/copper"/name)
             for bad in (header.replace("_deg","_radians") if "_deg" in header else "bad"+header,",".join(reversed(header.split(","))),
                         header.partition(",")[2],header+",extra",header.partition(",")[0]+","+header,""):
                 with self.subTest(table=name, header=bad):
-                    path.write_text("\n".join([bad,*body]) if bad else "",encoding="utf8")
+                    path = self.sample(name, "\n".join([bad,*body]) if bad else "")
                     self.assertRaisesRegex(ValueError, f"Invalid header in {name}", reproduce.baseline, path)
